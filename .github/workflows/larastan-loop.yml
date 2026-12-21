@@ -5,7 +5,7 @@ name: larastan-loop
 #                      files with an open larastan-loop-deferred issue are skipped)
 #   actuator           Rector on the target file          (deterministic)
 #   fallback           Claude + fix-larastan-baseline     (only for errors Rector left)
-#   ratchet            scripts/larastan-ratchet-check.php (baseline may only shrink)
+#   ratchet            scripts/larastan-ratchet-check.php (baseline must shrink; no new errors in the target)
 #   guards             scripts/diff-guard.php             (target + baseline only, no @phpstan-ignore)
 # Rector's progress is committed first and survives a failed Claude attempt.
 # Apps without a baseline are at the set point: the lint dampener keeps them there.
@@ -116,7 +116,7 @@ jobs:
           if git diff --quiet -- "$TARGET"; then
             echo "Rector changed nothing."; git checkout -- .; exit 0
           fi
-          if php .factory/scripts/larastan-ratchet-check.php "$FACTORY_OUT/old-baseline.php" phpstan-baseline.php \
+          if php .factory/scripts/larastan-ratchet-check.php "$FACTORY_OUT/old-baseline.php" phpstan-baseline.php "$TARGET" \
              && vendor/bin/pint "$TARGET" && $FACTORY_TEST_CMD; then
             git add -A && git commit -m "larastan: Rector fixes in $TARGET"
             echo "committed=true" >> "$GITHUB_OUTPUT"
@@ -161,7 +161,7 @@ jobs:
           vendor/bin/pint "$TARGET"
           git add -A
           git commit -qm "larastan: fix errors in $TARGET" || true
-          if php .factory/scripts/larastan-ratchet-check.php "$FACTORY_OUT/old-baseline.php" phpstan-baseline.php \
+          if php .factory/scripts/larastan-ratchet-check.php "$FACTORY_OUT/old-baseline.php" phpstan-baseline.php "$TARGET" \
              && php .factory/scripts/diff-guard.php --base "$PRE" \
                   --allow "$TARGET" --allow phpstan-baseline.php \
                   --deny-added '@phpstan-ignore' \
@@ -194,7 +194,7 @@ jobs:
           {
             echo "## Larastan ratchet: $TARGET"
             echo
-            php .factory/scripts/larastan-ratchet-check.php "$FACTORY_OUT/old-baseline.php" phpstan-baseline.php
+            php .factory/scripts/larastan-ratchet-check.php "$FACTORY_OUT/old-baseline.php" phpstan-baseline.php "$TARGET"
             echo
             git log --format='- %s' "$START..HEAD"
             if [ "$flagged" = true ]; then
