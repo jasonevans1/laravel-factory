@@ -142,6 +142,38 @@ check "majors: 1->2 detected" 1 'a/a v1.2.0 -> v2.0.0' -- php "$s/lock-major-dif
 check "majors: 0.4->0.5 detected" 1 'b/b 0.4.1 -> 0.5.0' -- php "$s/lock-major-diff.php" "$tmp/old.lock" "$tmp/major.lock"
 check "majors: unreadable lock" 2 'cannot read' -- php "$s/lock-major-diff.php" "$tmp/missing.lock" "$tmp/major.lock"
 
+# --- vite-plus-align.sh (against a fake npm) --------------------------------
+cat > "$tmp/fakebin/npm" <<'SH'
+#!/usr/bin/env bash
+# npm view vite-plus@<v> dependencies.vite -> the alias that release ships with
+[[ "$1 $3" == "view dependencies.vite" ]] || exit 1
+case "$2" in
+  vite-plus@1.10.0) echo "npm:@voidzero-dev/vite-plus-core@8.4.2000" ;;
+  vite-plus@1.9.0) echo "npm:@voidzero-dev/vite-plus-core@8.4.0" ;;
+  *) exit 1 ;;
+esac
+SH
+chmod +x "$tmp/fakebin/npm"
+vpapp() { # vpapp <name> <locked vite-plus version> <alias version in package.json>
+  local d="$tmp/vp-$1"
+  mkdir -p "$d"
+  printf '{"dependencies": {"vite": "npm:@voidzero-dev/vite-plus-core@%s", "vite-plus": "^%s"},\n "overrides": {"vite": "npm:@voidzero-dev/vite-plus-core@%s"}}\n' "$3" "$2" "$3" > "$d/package.json"
+  printf '{"packages": {"node_modules/vite-plus": {"version": "%s"}}}\n' "$2" > "$d/package-lock.json"
+  echo "$d"
+}
+vpalign() { (cd "$1" && PATH="$tmp/fakebin:$PATH" "$s/vite-plus-align.sh"); }
+d=$(vpapp stale 1.10.0 8.4.0)
+check "vite align: prints the core version vite-plus ships" 0 '^8\.4\.2000$' -- vpalign "$d"
+check "vite align: both aliases moved" 0 '^2$' -- grep -c 'vite-plus-core@8.4.2000"' "$d/package.json"
+check "vite align: vite-plus spec untouched" 0 '"vite-plus": "\^1\.10\.0"' -- cat "$d/package.json"
+d=$(vpapp aligned 1.9.0 8.4.0)
+check "vite align: already aligned prints nothing" 0 '^$' -- vpalign "$d"
+d=$(vpapp unknown 1.99.0 8.4.0)
+check "vite align: lookup fails -> warns" 0 "no core alias found for vite-plus@1.99.0" -- vpalign "$d"
+check "vite align: lookup fails leaves package.json" 0 '^2$' -- grep -c 'vite-plus-core@8.4.0"' "$d/package.json"
+mkdir -p "$tmp/vp-none" && echo '{}' > "$tmp/vp-none/package.json"
+check "vite align: no vite-plus is a no-op" 0 '^$' -- vpalign "$tmp/vp-none"
+
 # --- larastan-loop-next.php / larastan-ratchet-check.php ---------------------
 baseline() { # baseline <file> <entries php>
   printf '<?php declare(strict_types = 1);\n$ignoreErrors = [];\n%s\nreturn [\x27parameters\x27 => [\x27ignoreErrors\x27 => $ignoreErrors]];\n' "$2" > "$tmp/$1"
