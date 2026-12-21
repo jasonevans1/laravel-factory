@@ -112,14 +112,13 @@ jobs:
           BRANCH: ${{ steps.target.outputs.branch }}
           NUMBER: ${{ steps.target.outputs.number }}
         run: |
-          v=$(jq -r '.dependencies["vite-plus"] // .devDependencies["vite-plus"] // empty' package.json)
-          [ -n "$v" ] && sed -i -E "s#(npm:@voidzero-dev/vite-plus-core@)[^\"]+#\1${v}#g" package.json
-          if git diff --quiet package.json; then
+          v=$(.factory/scripts/vite-plus-align.sh)
+          if [ -z "$v" ]; then
             echo "proceed=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-          git commit -am "build(deps): align vite-plus-core alias with vite-plus $v"
+          git commit -am "build(deps): align vite alias with vite-plus-core $v"
           git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           git push origin "HEAD:$BRANCH"
           gh pr comment "$NUMBER" --body "### dependency-fix
