@@ -162,6 +162,12 @@ check "larastan next: skips deferred" 0 'Next: app/Small.php' -- env FACTORY_SKI
 check "larastan next: all deferred" 0 'All remaining files are deferred' -- env FACTORY_SKIP="app/Big.php app/Small.php" php "$s/larastan-loop-next.php" "$tmp/shrunk.php"
 check "ratchet: shrink passes" 0 'Baseline: 8 -> 7' -- php "$s/larastan-ratchet-check.php" "$tmp/old.php" "$tmp/shrunk.php"
 check "ratchet: new entry fails even if total shrinks" 1 'New or increased baseline entry: app/Other.php' -- php "$s/larastan-ratchet-check.php" "$tmp/old.php" "$tmp/swapped.php"
+baseline grown.php "$(entry app/Big.php return.missing 6 'Big') $(entry app/Other.php arg.type 1 'New error')"
+check "ratchet target: new entry elsewhere allowed" 0 'Baseline: 8 -> 5' -- php "$s/larastan-ratchet-check.php" "$tmp/old.php" "$tmp/swapped.php" app/Big.php
+check "ratchet target: elsewhere entries reported" 0 'Newly visible outside app/Big.php: app/Other.php' -- php "$s/larastan-ratchet-check.php" "$tmp/old.php" "$tmp/swapped.php" app/Big.php
+check "ratchet target: new entry in target fails" 1 'New or increased baseline entry: app/Other.php' -- php "$s/larastan-ratchet-check.php" "$tmp/old.php" "$tmp/swapped.php" app/Other.php
+check "ratchet target: increase in target fails" 1 'New or increased baseline entry: app/Big.php' -- php "$s/larastan-ratchet-check.php" "$tmp/old.php" "$tmp/grown.php" app/Big.php
+check "ratchet target: still must shrink" 1 'did not shrink' -- php "$s/larastan-ratchet-check.php" "$tmp/old.php" "$tmp/same.php" app/Big.php
 check "ratchet: no progress fails" 1 'did not shrink' -- php "$s/larastan-ratchet-check.php" "$tmp/old.php" "$tmp/same.php"
 check "ratchet: baseline deleted = zero" 0 'Baseline: 8 -> 0' -- php "$s/larastan-ratchet-check.php" "$tmp/old.php" "$tmp/none.php"
 

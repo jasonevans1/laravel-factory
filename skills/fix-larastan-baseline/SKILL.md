@@ -19,6 +19,9 @@ prompt points to. Fix **at most 15** of them, in the target file **only**.
   `/** @var X $y */` casts. Both get the PR labelled `needs-type-review`. Fix
   the real type instead.
 - Don't change behaviour. The full test suite must still pass.
+- A correct type may expose errors other files already had (typing a model's
+  relations often does). That's allowed, as long as the total goes down; the
+  ratchet lists them. Don't fix them, and don't loosen the type to hide them.
 - Do not commit or push.
 
 ## Common Laravel fixes
