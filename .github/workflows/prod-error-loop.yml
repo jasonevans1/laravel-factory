@@ -8,7 +8,8 @@ name: prod-error-loop
 #   phase A     Claude writes a failing test (tests/ only)
 #   verify      the test must FAIL on current code, mentioning the exception (deterministic)
 #   phase B     Claude fixes app code (tests/ frozen); full suite must pass
-# No reproduction -> an issue, not a PR. Never auto-merged.
+# No reproduction or a failed post-check -> an issue, not a PR; the error is
+# skipped while that issue is open. Never auto-merged.
 
 on:
   workflow_call:
@@ -42,6 +43,7 @@ on:
 permissions:
   contents: read
   pull-requests: read
+  issues: read
 
 concurrency:
   group: prod-error-loop
@@ -78,10 +80,15 @@ jobs:
         env:
           ERROR_TRACKER_TOKEN: ${{ secrets.ERROR_TRACKER_TOKEN }}
           SENSOR: ${{ inputs.sensor-command }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p "$FACTORY_OUT"
-          bash -c "$SENSOR" > "$FACTORY_OUT/errors.json"
-          php .factory/scripts/prod-error-next.php "$FACTORY_OUT/errors.json" .github/agent-memory/prod-error-skip.txt > "$FACTORY_OUT/order.json"
+          # Errors with an open deferral issue are skipped, not retried.
+          gh issue list --state open --label prod-error-deferred --limit 200 --json title \
+            --jq '.[].title | capture("^prod-error-loop: could not (?:reproduce|fix) (?<id>\\S+)").id' > "$FACTORY_OUT/skip.txt"
+          cat .github/agent-memory/prod-error-skip.txt >> "$FACTORY_OUT/skip.txt" 2>/dev/null || true
+          env -u GH_TOKEN bash -c "$SENSOR" > "$FACTORY_OUT/errors.json"
+          php .factory/scripts/prod-error-next.php "$FACTORY_OUT/errors.json" "$FACTORY_OUT/skip.txt" > "$FACTORY_OUT/order.json"
           rm "$FACTORY_OUT/errors.json" # raw tracker data never reaches the agent step
           id=$(jq -r '.id // empty' "$FACTORY_OUT/order.json")
           if [ -z "$id" ]; then echo "No actionable app errors." | tee -a "$GITHUB_STEP_SUMMARY"; exit 0; fi
@@ -145,18 +152,6 @@ jobs:
             echo "reproduced=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Defer (no reproduction)
-        if: steps.verify.outputs.reproduced == 'false'
-        env:
-          GH_TOKEN: ${{ steps.auth.outputs.token }}
-          ID: ${{ steps.target.outputs.id }}
-        run: |
-          gh label create needs-guardrail --color 5319E7 --description "Loop failure: decide on a guardrail" 2>/dev/null || true
-          gh label create prod-error-deferred --color D93F0B --description "Production error the loop could not reproduce" 2>/dev/null || true
-          { echo "The prod-error loop could not write a failing test for this error group."; echo; echo '```json'; cat "$FACTORY_OUT/order.json"; echo '```'; echo; echo "Add \`$ID\` to .github/agent-memory/prod-error-skip.txt once triaged."; echo; echo "resolved-by: deferred"; } > "$FACTORY_OUT/issue.md"
-          gh issue create --title "prod-error-loop: could not reproduce $ID" --body-file "$FACTORY_OUT/issue.md" --label prod-error-deferred --label needs-guardrail
-          echo "resolved-by: deferred ($ID)" >> "$GITHUB_STEP_SUMMARY"
-
       - id: fix
         if: steps.verify.outputs.reproduced == 'true'
         uses: ./.factory/.github/actions/claude
@@ -170,7 +165,8 @@ jobs:
             (output: ${{ env.FACTORY_OUT }}/repro.txt). Fix the application code so that test passes. Tests are frozen.
             You are running unattended in CI: do not ask for approval, do not commit, do not push.
 
-      - name: Commit + post-check (deterministic)
+      - id: post
+        name: Commit + post-check (deterministic)
         if: steps.verify.outputs.reproduced == 'true'
         env:
           REPRO: ${{ steps.verify.outputs.sha }}
@@ -181,6 +177,35 @@ jobs:
             --deny 'tests/*' --deny composer.json --deny composer.lock --deny phpstan.neon --deny 'phpstan-baseline.*' \
             --deny-added '@phpstan-ignore'
           vendor/bin/pest
+
+      - name: Defer (no reproduction, or a check failed)
+        if: >-
+          !cancelled() && (steps.verify.outputs.reproduced == 'false'
+          || steps.verify.outcome == 'failure' || steps.post.outcome == 'failure')
+        env:
+          GH_TOKEN: ${{ steps.auth.outputs.token }}
+          ID: ${{ steps.target.outputs.id }}
+          REPRODUCED: ${{ steps.verify.outputs.reproduced }}
+          CLAUDE_MSG: ${{ steps.fix.outputs.final-message || steps.repro.outputs.final-message }}
+        run: |
+          if [ "$REPRODUCED" = true ]; then
+            what=fix
+            why="A failing test reproduced this error, but the fix was missing or failed the diff guard or test suite."
+          else
+            what=reproduce
+            why="The loop could not write an acceptable failing test for this error group."
+          fi
+          {
+            echo "$why Nothing was pushed: [run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)."
+            echo; echo '```json'; cat "$FACTORY_OUT/order.json"; echo '```'; echo
+            echo "Close this issue to let the loop retry, or add \`$ID\` to .github/agent-memory/prod-error-skip.txt to skip it for good."
+            if [ -s "$CLAUDE_MSG" ]; then echo; echo "### Claude's notes"; echo; cat "$CLAUDE_MSG"; fi
+            echo; echo "resolved-by: deferred"
+          } > "$FACTORY_OUT/issue.md"
+          gh label create needs-guardrail --color 5319E7 --description "Loop failure: decide on a guardrail" 2>/dev/null || true
+          gh label create prod-error-deferred --color D93F0B --description "Production error the loop could not resolve" 2>/dev/null || true
+          gh issue create --title "prod-error-loop: could not $what $ID" --body-file "$FACTORY_OUT/issue.md" --label prod-error-deferred --label needs-guardrail
+          echo "resolved-by: deferred ($ID)" >> "$GITHUB_STEP_SUMMARY"
 
       - if: steps.verify.outputs.reproduced == 'true'
         env:

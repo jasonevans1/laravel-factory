@@ -175,13 +175,18 @@ jobs:
           $FACTORY_TEST_CMD
 
       - name: Report no fix
-        if: steps.align.outputs.proceed == 'true' && steps.commit.outputs.changed != 'true'
+        if: >-
+          !cancelled() && (steps.commit.outcome == 'failure'
+          || (steps.commit.outcome == 'success' && steps.commit.outputs.changed != 'true'))
         env:
           GH_TOKEN: ${{ steps.auth.outputs.token }}
           NUMBER: ${{ steps.target.outputs.number }}
           CLAUDE_MSG: ${{ steps.claude.outputs.final-message }}
+          OUTCOME: ${{ steps.commit.outcome }}
         run: |
-          { echo "### dependency-fix"; echo; cat "$CLAUDE_MSG" 2>/dev/null; echo; echo "resolved-by: none (no changes; review manually)"; } > "$FACTORY_OUT/comment.md"
+          reason="no changes"
+          [ "$OUTCOME" = failure ] && reason="Claude's fix failed the post-check and was not pushed, see [run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)"
+          { echo "### dependency-fix"; echo; cat "$CLAUDE_MSG" 2>/dev/null; echo; echo "resolved-by: none ($reason; review manually)"; } > "$FACTORY_OUT/comment.md"
           gh pr comment "$NUMBER" --body-file "$FACTORY_OUT/comment.md"
           gh label create needs-guardrail --color 5319E7 --description "Loop failure: decide on a guardrail" 2>/dev/null || true
           gh pr edit "$NUMBER" --add-label needs-guardrail

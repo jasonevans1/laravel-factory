@@ -5,7 +5,8 @@ name: security-loop
 #   actuator           scripts/security-fix.sh         (deterministic: composer update -> widen -> tests)
 #   fallback           Claude + dependency-fix skill   (only when tests fail after the upgrade)
 #   post-check         audit + tests + diff guard + strict test-integrity (deterministic)
-# Majors and unfixable packages are deferred to an issue, never to Claude.
+# Majors and unfixable packages are deferred to an issue, never to Claude. A
+# failed post-check is deferred too, so the loop moves on to the next package.
 
 on:
   workflow_call:
@@ -152,7 +153,8 @@ jobs:
           git add -A
           git commit -m "fix: adapt app code to $PACKAGE upgrade" || echo "Claude made no changes."
 
-      - name: Post-check (deterministic)
+      - id: post
+        name: Post-check (deterministic)
         if: steps.deps.outputs.sha != ''
         env:
           PACKAGE: ${{ steps.target.outputs.package }}
@@ -168,6 +170,27 @@ jobs:
               --deny composer.json --deny composer.lock --deny phpstan.neon --deny 'phpstan-baseline.*'
             php .factory/scripts/test-integrity.php "$DEPS_SHA" HEAD --strict
           fi
+
+      - name: Defer to an issue (post-check failed)
+        if: failure() && steps.post.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ steps.auth.outputs.token }}
+          PACKAGE: ${{ steps.target.outputs.package }}
+          CLAUDE_MSG: ${{ steps.claude.outputs.final-message }}
+        run: |
+          {
+            grep -v '^resolved-by:' "$FACTORY_OUT/summary.md"
+            echo
+            echo "The upgrade failed the post-check (audit, tests, diff guard or test-integrity), so nothing was pushed: [failed run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)."
+            echo "Upgrade it by hand, then close this issue so the loop can pick the package again."
+            if [ -s "$CLAUDE_MSG" ]; then echo; echo "### Claude's notes"; echo; cat "$CLAUDE_MSG"; fi
+            echo; echo "resolved-by: deferred"
+          } > "$FACTORY_OUT/deferred.md"
+          gh label create needs-guardrail --color 5319E7 --description "Loop failure: decide on a guardrail" 2>/dev/null || true
+          gh label create security-loop-deferred --color D93F0B --description "Security fix needs manual review" 2>/dev/null || true
+          gh issue create --title "security-loop: $PACKAGE needs manual upgrade" \
+            --body-file "$FACTORY_OUT/deferred.md" --label security-loop-deferred --label needs-guardrail
+          echo "resolved-by: deferred ($PACKAGE)" >> "$GITHUB_STEP_SUMMARY"
 
       - name: PR body
         if: steps.deps.outputs.sha != ''

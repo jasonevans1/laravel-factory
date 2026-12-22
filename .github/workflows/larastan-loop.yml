@@ -157,6 +157,7 @@ jobs:
           TARGET: ${{ steps.target.outputs.file }}
           PRE: ${{ steps.remaining.outputs.pre_claude }}
         run: |
+          set -o pipefail # a check piped to tee must still fail
           $PHPSTAN --generate-baseline=phpstan-baseline.php --allow-empty-baseline || true
           vendor/bin/pint "$TARGET"
           git add -A
