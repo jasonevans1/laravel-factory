@@ -49,6 +49,16 @@ commit is by the factory bot.
   never an API key. Each run has a wall-clock timeout, and schedules are
   staggered overnight.
 
+## Guardrails
+
+Every loop failure (a deferral issue, or a Dependabot PR the loop couldn't fix)
+gets the `needs-guardrail` label. Ask what class of problem it is and what
+would stop it for good: a test, a lint rule, a deterministic step, or a
+structural change. Build it in the app where the failure happened; move it into
+the factory once a second app hits the same class. Then remove the label.
+`guardrail-review.yml` opens a review issue here on the 1st of each month,
+listing every labelled item across the owner's repos.
+
 ## Layout
 
 ```

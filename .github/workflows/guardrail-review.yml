@@ -1,0 +1,45 @@
+name: guardrail-review
+
+# Monthly: list every issue and PR labelled needs-guardrail across the owner's
+# repos, open or closed, in one review issue here. The label is removed once a
+# guardrail is built or deliberately skipped, so the list is the backlog.
+# ponytail: GitHub search with the built-in token only sees public repos; a
+# private app needs the factory App token here.
+
+on:
+  schedule:
+    - cron: "0 14 1 * *"
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Open the review issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          items=$(gh search issues --owner "$OWNER" --label needs-guardrail --include-prs --limit 200 \
+            --json url,title,state,repository \
+            --jq '.[] | "- [ ] \(.repository.nameWithOwner): [\(.title)](\(.url)) (\(.state))"')
+          if [ -z "$items" ]; then
+            echo "No needs-guardrail items." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          {
+            echo "Each item is a loop failure. For each, decide:"
+            echo
+            echo "- What class of problem is it?"
+            echo "- Guardrail: a test, a lint rule, a deterministic step, or a structural change? Or none."
+            echo "- Build it in the app where it failed; in the factory if a second app hit the same class."
+            echo
+            echo "Remove the \`needs-guardrail\` label once decided."
+            echo
+            echo "$items"
+          } > body.md
+          gh issue create --repo "$GITHUB_REPOSITORY" --title "Guardrail review $(date +%Y-%m)" \
+            --body-file body.md --assignee "$OWNER"
