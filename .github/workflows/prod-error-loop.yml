@@ -151,9 +151,10 @@ jobs:
           GH_TOKEN: ${{ steps.auth.outputs.token }}
           ID: ${{ steps.target.outputs.id }}
         run: |
+          gh label create needs-guardrail --color 5319E7 --description "Loop failure: decide on a guardrail" 2>/dev/null || true
           gh label create prod-error-deferred --color D93F0B --description "Production error the loop could not reproduce" 2>/dev/null || true
           { echo "The prod-error loop could not write a failing test for this error group."; echo; echo '```json'; cat "$FACTORY_OUT/order.json"; echo '```'; echo; echo "Add \`$ID\` to .github/agent-memory/prod-error-skip.txt once triaged."; echo; echo "resolved-by: deferred"; } > "$FACTORY_OUT/issue.md"
-          gh issue create --title "prod-error-loop: could not reproduce $ID" --body-file "$FACTORY_OUT/issue.md" --label prod-error-deferred
+          gh issue create --title "prod-error-loop: could not reproduce $ID" --body-file "$FACTORY_OUT/issue.md" --label prod-error-deferred --label needs-guardrail
           echo "resolved-by: deferred ($ID)" >> "$GITHUB_STEP_SUMMARY"
 
       - id: fix

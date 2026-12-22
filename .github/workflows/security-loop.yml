@@ -112,9 +112,10 @@ jobs:
           GH_TOKEN: ${{ steps.auth.outputs.token }}
           PACKAGE: ${{ steps.target.outputs.package }}
         run: |
+          gh label create needs-guardrail --color 5319E7 --description "Loop failure: decide on a guardrail" 2>/dev/null || true
           gh label create security-loop-deferred --color D93F0B --description "Security fix needs manual review" 2>/dev/null || true
           gh issue create --title "security-loop: $PACKAGE needs manual upgrade" \
-            --body-file "$FACTORY_OUT/summary.md" --label security-loop-deferred
+            --body-file "$FACTORY_OUT/summary.md" --label security-loop-deferred --label needs-guardrail
           echo "resolved-by: deferred ($PACKAGE)" >> "$GITHUB_STEP_SUMMARY"
 
       - id: deps

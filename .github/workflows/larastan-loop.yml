@@ -225,9 +225,10 @@ jobs:
             echo "### Baselined errors"; echo; cat "$FACTORY_OUT/errors.md"
             if [ -s "$CLAUDE_MSG" ]; then echo; echo "### Claude's notes"; echo; cat "$CLAUDE_MSG"; fi
           } > "$FACTORY_OUT/deferred.md"
+          gh label create needs-guardrail --color 5319E7 --description "Loop failure: decide on a guardrail" 2>/dev/null || true
           gh label create larastan-loop-deferred --color D93F0B --description "Larastan fix needs manual work" 2>/dev/null || true
           gh issue create --title "larastan-loop: $TARGET needs manual fix" \
-            --body-file "$FACTORY_OUT/deferred.md" --label larastan-loop-deferred
+            --body-file "$FACTORY_OUT/deferred.md" --label larastan-loop-deferred --label needs-guardrail
           echo "resolved-by: deferred ($TARGET)" >> "$GITHUB_STEP_SUMMARY"
 
       - id: pr

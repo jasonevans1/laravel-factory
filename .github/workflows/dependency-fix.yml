@@ -183,6 +183,8 @@ jobs:
         run: |
           { echo "### dependency-fix"; echo; cat "$CLAUDE_MSG" 2>/dev/null; echo; echo "resolved-by: none (no changes; review manually)"; } > "$FACTORY_OUT/comment.md"
           gh pr comment "$NUMBER" --body-file "$FACTORY_OUT/comment.md"
+          gh label create needs-guardrail --color 5319E7 --description "Loop failure: decide on a guardrail" 2>/dev/null || true
+          gh pr edit "$NUMBER" --add-label needs-guardrail
           echo "resolved-by: none (#$NUMBER)" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Push to the Dependabot branch

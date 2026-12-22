@@ -205,6 +205,7 @@ else
     "security-loop|0E8A16" "security-loop-deferred|D93F0B" "larastan-loop|0E8A16" "larastan-loop-deferred|D93F0B"
     "needs-type-review|FBCA04" "mutation-loop|0E8A16" "prod-error-loop|0E8A16"
     "prod-error-deferred|D93F0B" "test-weakened|B60205" "dependency-fix-attempted|C5DEF5"
+    "needs-guardrail|5319E7"
   )
   for l in "${labels[@]}"; do
     gh label create "${l%%|*}" --repo "$repo" --color "${l##*|}" --force > /dev/null
