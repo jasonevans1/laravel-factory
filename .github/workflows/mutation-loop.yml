@@ -5,7 +5,8 @@ name: mutation-loop
 # deterministic.
 #   sensor      pest --mutate --everything (whole app), parsed by scripts/mutation.php
 #               (per-class runs omit --everything: it overrides --class)
-#   controller  class with the most escaped mutants (skip list: .github/agent-memory/mutation-skip.txt)
+#   controller  class with the most escaped mutants (skipped: .github/agent-memory/mutation-skip.txt
+#               and classes with an open mutation-loop-deferred issue)
 #   actuator    Claude + kill-mutants skill: tests/ only, source changes forbidden
 #   ratchet     escaped set after is a strict subset of before (mutation IDs)
 # Test PRs are where Goodhart creeps in: never auto-merged.
@@ -36,6 +37,7 @@ on:
 permissions:
   contents: read
   pull-requests: read
+  issues: read
 
 concurrency:
   group: mutation-loop
@@ -75,11 +77,17 @@ jobs:
       - id: target
         if: steps.gate.outputs.run == 'true'
         name: Sensor + controller
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p "$FACTORY_OUT"
+          # Classes with an open deferral issue are skipped, not retried.
+          gh issue list --state open --label mutation-loop-deferred --limit 200 --json title \
+            --jq '.[].title | capture("^mutation-loop: (?<c>\\S+)").c' > "$FACTORY_OUT/skip.txt"
+          cat .github/agent-memory/mutation-skip.txt >> "$FACTORY_OUT/skip.txt" 2>/dev/null || true
           vendor/bin/pest --mutate --everything --parallel --colors=never > "$FACTORY_OUT/full.txt" 2>&1 || true
           php .factory/scripts/mutation.php parse "$FACTORY_OUT/full.txt" > "$FACTORY_OUT/full.json"
-          output=$(php .factory/scripts/mutation.php next "$FACTORY_OUT/full.json" .github/agent-memory/mutation-skip.txt)
+          output=$(php .factory/scripts/mutation.php next "$FACTORY_OUT/full.json" "$FACTORY_OUT/skip.txt")
           echo "Mutation score: $(jq .score "$FACTORY_OUT/full.json")%" >> "$GITHUB_STEP_SUMMARY"
           echo "$output" | tee -a "$GITHUB_STEP_SUMMARY"
           echo "class=$(sed -n 's/^Next: \([^ ]*\).*/\1/p' <<<"$output")" >> "$GITHUB_OUTPUT"
@@ -134,6 +142,7 @@ jobs:
           CLASS: ${{ steps.target.outputs.class }}
           BASE: ${{ steps.branch.outputs.base }}
         run: |
+          set -o pipefail # a check piped to tee must still fail
           git add -A
           git commit -m "test: kill surviving mutants in $CLASS" || { echo "::error::Claude made no changes."; exit 1; }
           php .factory/scripts/diff-guard.php --base "$BASE" --allow 'tests/*'
@@ -142,6 +151,29 @@ jobs:
           vendor/bin/pest --mutate --class="$CLASS" --colors=never > "$FACTORY_OUT/after.txt" 2>&1 || true
           php .factory/scripts/mutation.php parse "$FACTORY_OUT/after.txt" > "$FACTORY_OUT/after.json"
           php .factory/scripts/mutation.php ratchet "$FACTORY_OUT/before.json" "$FACTORY_OUT/after.json" | tee "$FACTORY_OUT/ratchet.txt"
+
+      - name: Defer the class (post-check failed)
+        if: failure() && steps.post.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ steps.auth.outputs.token }}
+          CLASS: ${{ steps.target.outputs.class }}
+          CLAUDE_MSG: ${{ steps.claude.outputs.final-message }}
+        run: |
+          {
+            echo "## Mutation loop deferred: $CLASS"
+            echo
+            echo "Claude made no changes, or its tests failed the guards, the suite or the ratchet. Nothing was pushed: [failed run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)."
+            echo "Close this issue to let the loop retry the class, or add it to .github/agent-memory/mutation-skip.txt to skip it for good."
+            echo
+            echo "### Surviving mutants"; echo; head -n 100 "$FACTORY_OUT/survivors.md"
+            if [ -s "$CLAUDE_MSG" ]; then echo; echo "### Claude's notes"; echo; cat "$CLAUDE_MSG"; fi
+            echo; echo "resolved-by: deferred"
+          } > "$FACTORY_OUT/deferred.md"
+          gh label create needs-guardrail --color 5319E7 --description "Loop failure: decide on a guardrail" 2>/dev/null || true
+          gh label create mutation-loop-deferred --color D93F0B --description "Mutation loop could not improve this class" 2>/dev/null || true
+          gh issue create --title "mutation-loop: $CLASS needs manual tests" \
+            --body-file "$FACTORY_OUT/deferred.md" --label mutation-loop-deferred --label needs-guardrail
+          echo "resolved-by: deferred ($CLASS)" >> "$GITHUB_STEP_SUMMARY"
 
       - name: PR body
         if: steps.target.outputs.class != ''
