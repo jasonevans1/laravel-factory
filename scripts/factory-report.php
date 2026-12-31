@@ -175,7 +175,10 @@ function collectRepo(string $repo, string $since): array
 
     $deferrals = array_filter(array_column(LOOPS, 'deferred'));
     $issues = [];
-    foreach ($got['issues'] as $issue) { // PRs are issues too: dependency-fix labels them needs-guardrail
+    // dependency-fix labels PRs needs-guardrail. Take PRs from the pulls listing: without
+    // pull-requests permission, GitHub silently drops them from the issues listing.
+    $onlyIssues = array_filter($got['issues'], fn ($i) => ! isset($i['pull_request']));
+    foreach ([...$got['pulls'], ...$onlyIssues] as $issue) {
         $labels = array_column($issue['labels'], 'name');
         if (array_intersect($labels, ['needs-guardrail', ...$deferrals])) {
             $issues[] = [

@@ -270,7 +270,7 @@ pr() { printf '(.repos[0].prs[] | select(.number == %s))' "$1"; }
 check "report collect: discovers repos by topic" 0 '"repo": "o/app"' -- report collect --since 2026-12-20
 check "report collect: pre-adoption and human PRs excluded" 0 '^2,3,4,5,6,7,9,10,11,12$' -- jq -r '[.repos[0].prs[].number] | sort | join(",")' "$tmp/report.json"
 check "report collect: only loop workflow runs" 0 '^5$' -- jq '.repos[0].runs | length' "$tmp/report.json"
-check "report collect: only loop issues" 0 '^20,21,22$' -- jq -r '[.repos[0].issues[].number] | join(",")' "$tmp/report.json"
+check "report collect: labelled issues and PRs, each once" 0 '^1,20,21,22$' -- jq -r '[.repos[0].issues[].number] | join(",")' "$tmp/report.json"
 check "report collect: API error fails" 1 'no fixture' -- report collect --since 2026-12-20 --repo o/missing
 printf '#!/bin/sh\necho "HTTP 502" >&2\nexit 1\n' > "$tmp/fakebin/gh" && chmod +x "$tmp/fakebin/gh"
 check "report collect: gh failure fails" 1 'GET repos/o/app: HTTP 502' -- env PATH="$tmp/fakebin:$PATH" php "$s/factory-report.php" collect --repo o/app
@@ -309,7 +309,7 @@ check "report: trust uses only the last 5 merged" 0 '^"5\\/5"$' -- defs 'trust($
 check "report: days are Central, not UTC" 0 '^"2026-12-28"$' -- defs 'day("2026-12-29T05:59:00Z")'
 
 check "inbox: header activity" 0 '^Since last review \(Mon 12-28\): 1 merged · 0 opened · 1 failed run$' -- inbox
-check "inbox: header counts" 0 '^Review now: 2 · Decide: 3 · Plumbing: 2 · Promote: 1$' -- inbox
+check "inbox: header counts" 0 '^Review now: 2 · Decide: 4 · Plumbing: 2 · Promote: 1$' -- inbox
 check "inbox: next review includes today" 0 'Next review: Thursday$' -- inbox
 check "inbox: 5 days old is flagged" 0 'app #9\].* · 5d ⚠$' -- inbox
 check "inbox: 4 days old is not" 0 'app #9\].* · 4d$' -- inbox . 2026-12-30
