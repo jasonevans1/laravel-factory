@@ -7,6 +7,9 @@
    "message": "larastan: fix",
    "author": {
     "name": "jasonevans1-laravel-factory[bot]"
+   },
+   "committer": {
+    "date": "2026-12-10T18:00:00Z"
    }
   },
   "parents": [
@@ -21,6 +24,9 @@
    "message": "Merge branch 'main' into larastan/f4",
    "author": {
     "name": "human"
+   },
+   "committer": {
+    "date": "2026-12-10T18:00:00Z"
    }
   },
   "parents": [

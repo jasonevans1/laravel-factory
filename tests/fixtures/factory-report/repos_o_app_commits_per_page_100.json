@@ -1,26 +1,71 @@
 [
  {
+  "sha": "c4",
+  "commit": {
+   "message": "Merge side",
+   "committer": {
+    "date": "2026-12-05T18:00:00Z"
+   }
+  },
+  "parents": [
+   {
+    "sha": "c3"
+   },
+   {
+    "sha": "side"
+   }
+  ]
+ },
+ {
+  "sha": "side",
+  "commit": {
+   "message": "side work",
+   "committer": {
+    "date": "2026-11-30T18:00:00Z"
+   }
+  },
+  "parents": [
+   {
+    "sha": "c3"
+   }
+  ]
+ },
+ {
+  "sha": "c3",
   "commit": {
    "message": "docs: describe laravel-factory",
    "committer": {
     "date": "2026-11-01T18:00:00Z"
    }
-  }
+  },
+  "parents": [
+   {
+    "sha": "c2"
+   }
+  ]
  },
  {
+  "sha": "c2",
   "commit": {
    "message": "Adopt laravel-factory",
    "committer": {
     "date": "2026-10-01T18:00:00Z"
    }
-  }
+  },
+  "parents": [
+   {
+    "sha": "c1"
+   }
+  ]
  },
  {
+  "sha": "c1",
   "commit": {
    "message": "Initial commit",
    "committer": {
     "date": "2026-09-01T18:00:00Z"
    }
-  }
+  },
+  "parents": []
  }
 ]

@@ -7,6 +7,9 @@
    "message": "Bump x",
    "author": {
     "name": "dependabot[bot]"
+   },
+   "committer": {
+    "date": "2026-12-10T18:00:00Z"
    }
   },
   "parents": [
