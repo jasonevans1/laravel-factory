@@ -1,0 +1,631 @@
+{
+    "schema": 1,
+    "month": "2026-10",
+    "generated_at": "2026-12-31T17:21:28Z",
+    "apps": {
+        "jasonevans1/klaus": {
+            "adopted": "2026-10-25",
+            "loops": {
+                "mutation": {
+                    "opened": 1,
+                    "unchanged": 0,
+                    "edits": 0,
+                    "closed": 0,
+                    "deferred": 0,
+                    "trust": "n<5"
+                },
+                "dependabot": {
+                    "opened": 1,
+                    "unchanged": 1,
+                    "edits": 0,
+                    "closed": 0,
+                    "deferred": 0,
+                    "trust": "n<5"
+                }
+            },
+            "since_adoption": {
+                "opened": 1,
+                "unchanged": 0,
+                "edits": 0,
+                "closed": 0,
+                "deferred": 0
+            },
+            "baseline": {
+                "2026-05": null,
+                "2026-06": null,
+                "2026-07": null,
+                "2026-08": null,
+                "2026-09": null,
+                "2026-10": 0
+            }
+        },
+        "jasonevans1/project-yeschef": {
+            "adopted": "2026-10-15",
+            "loops": {
+                "mutation": {
+                    "opened": 3,
+                    "unchanged": 3,
+                    "edits": 0,
+                    "closed": 0,
+                    "deferred": 0,
+                    "trust": "n<5"
+                },
+                "larastan": {
+                    "opened": 5,
+                    "unchanged": 5,
+                    "edits": 0,
+                    "closed": 0,
+                    "deferred": 2,
+                    "trust": "5/5"
+                },
+                "security": {
+                    "opened": 1,
+                    "unchanged": 1,
+                    "edits": 0,
+                    "closed": 0,
+                    "deferred": 1,
+                    "trust": "n<5"
+                },
+                "dependabot": {
+                    "opened": 6,
+                    "unchanged": 4,
+                    "edits": 2,
+                    "closed": 0,
+                    "deferred": 0,
+                    "trust": "3/5"
+                }
+            },
+            "since_adoption": {
+                "opened": 9,
+                "unchanged": 9,
+                "edits": 0,
+                "closed": 0,
+                "deferred": 3
+            },
+            "baseline": {
+                "2026-05": null,
+                "2026-06": null,
+                "2026-07": null,
+                "2026-08": null,
+                "2026-09": null,
+                "2026-10": 190
+            }
+        },
+        "jasonevans1/project-forklore": {
+            "adopted": "2026-10-01",
+            "loops": {
+                "mutation": {
+                    "opened": 5,
+                    "unchanged": 5,
+                    "edits": 0,
+                    "closed": 0,
+                    "deferred": 0,
+                    "trust": "5/5"
+                },
+                "larastan": {
+                    "opened": 9,
+                    "unchanged": 9,
+                    "edits": 0,
+                    "closed": 0,
+                    "deferred": 5,
+                    "trust": "5/5"
+                },
+                "security": {
+                    "opened": 4,
+                    "unchanged": 3,
+                    "edits": 0,
+                    "closed": 1,
+                    "deferred": 1,
+                    "trust": "n<5"
+                },
+                "dependabot": {
+                    "opened": 7,
+                    "unchanged": 7,
+                    "edits": 0,
+                    "closed": 0,
+                    "deferred": 0,
+                    "trust": "5/5"
+                }
+            },
+            "since_adoption": {
+                "opened": 18,
+                "unchanged": 17,
+                "edits": 0,
+                "closed": 1,
+                "deferred": 6
+            },
+            "baseline": {
+                "2026-05": null,
+                "2026-06": null,
+                "2026-07": null,
+                "2026-08": null,
+                "2026-09": null,
+                "2026-10": 3
+            }
+        }
+    },
+    "loops": {
+        "mutation": {
+            "median_hours_to_merge": 57.3,
+            "runs": {
+                "success": 9,
+                "noop": 0,
+                "stalled": 0,
+                "failure": 0
+            }
+        },
+        "larastan": {
+            "median_hours_to_merge": 3.8,
+            "runs": {
+                "success": 21,
+                "noop": 31,
+                "stalled": 1,
+                "failure": 0
+            }
+        },
+        "security": {
+            "median_hours_to_merge": 7.7,
+            "runs": {
+                "success": 5,
+                "noop": 4,
+                "stalled": 0,
+                "failure": 0
+            }
+        },
+        "dependabot": {
+            "median_hours_to_merge": 0.2,
+            "runs": {
+                "success": 0,
+                "noop": 0,
+                "stalled": 0,
+                "failure": 0
+            }
+        },
+        "dependency-fix": {
+            "median_hours_to_merge": null,
+            "runs": {
+                "success": 0,
+                "noop": 52,
+                "stalled": 0,
+                "failure": 1
+            }
+        }
+    },
+    "guardrails": {
+        "labelled": 0,
+        "decided": 0
+    },
+    "prs": [
+        {
+            "repo": "jasonevans1/klaus",
+            "number": 8,
+            "loop": "mutation",
+            "opened": "2026-10-31T15:07:12Z",
+            "merged": null,
+            "closed": null,
+            "unchanged": true,
+            "human_commits": []
+        },
+        {
+            "repo": "jasonevans1/klaus",
+            "number": 1,
+            "loop": "dependabot",
+            "opened": "2026-10-26T02:34:30Z",
+            "merged": "2026-10-27T02:26:23Z",
+            "closed": "2026-10-27T02:26:23Z",
+            "unchanged": true,
+            "human_commits": []
+        },
+        {
+            "repo": "jasonevans1/project-yeschef",
+            "number": 54,
+            "loop": "mutation",
+            "opened": "2026-10-31T15:32:43Z",
+            "merged": "2026-10-31T20:03:31Z",
+            "closed": "2026-10-31T20:03:31Z",
+            "unchanged": true,
+            "human_commits": []
+        },
+        {
+            "repo": "jasonevans1/project-yeschef",
+            "number": 49,
+            "loop": "mutation",
+            "opened": "2026-10-24T13:54:21Z",
+            "merged": "2026-10-27T01:15:43Z",
+            "closed": "2026-10-27T01:15:43Z",
+            "unchanged": true,
+            "human_commits": []
+        },
+        {
+            "repo": "jasonevans1/project-yeschef",
+            "number": 41,
+            "loop": "mutation",
+            "opened": "2026-10-17T13:44:09Z",
+            "merged": "2026-10-23T01:43:32Z",
+            "closed": "2026-10-23T01:43:32Z",
+            "unchanged": true,
+            "human_commits": []
+        },
+        {
+            "repo": "jasonevans1/project-yeschef",
+            "number": 50,
+            "loop": "larastan",
+            "opened": "2026-10-25T12:52:23Z",
+            "merged": "2026-10-30T22:19:44Z",
+            "closed": "2026-10-30T22:19:44Z",
+            "unchanged": true,
+            "human_commits": []
+        },
+        {
+            "repo": "jasonevans1/project-yeschef",
+            "number": 46,
+            "loop": "larastan",
+            "opened": "2026-10-23T12:59:52Z",
+            "merged": "2026-10-23T21:40:10Z",
+            "closed": "2026-10-23T21:40:10Z",
+            "unchanged": true,
+            "human_commits": []
+        },
+        {
+            "repo": "jasonevans1/project-yeschef",
+            "number": 40,
+            "loop": "larastan",
+            "opened": "2026-10-17T11:50:58Z",
+            "merged": "2026-10-23T01:20:55Z",
+            "closed": "2026-10-23T01:20:55Z",
+            "unchanged": true,
+            "human_commits": []
+        },
+        {
+            "repo": "jasonevans1/project-yeschef",
+            "number": 39,
+            "loop": "larastan",
+            "opened": "2026-10-16T12:55:09Z",
+            "merged": "2026-10-16T16:57:05Z",
+            "closed": "2026-10-16T16:57:05Z",
+            "unchanged": true,
+            "human_commits": []
+        },
+        {
+            "repo": "jasonevans1/project-yeschef",
+            "number": 37,
+            "loop": "larastan",
+            "opened": "2026-10-15T22:37:07Z",
+            "merged": "2026-10-16T02:08:57Z",
+            "closed": "2026-10-16T02:08:57Z",
+            "unchanged": true,
+            "human_commits": []
+        },
+        {
+            "repo": "jasonevans1/project-yeschef",
+            "number": 36,
+            "loop": "security",
+            "opened": "2026-10-15T22:36:35Z",
+            "merged": "2026-10-16T02:03:57Z",
+            "closed": "2026-10-16T02:03:57Z",
+            "unchanged": true,
+            "human_commits": []
+        },
+        {
+            "repo": "jasonevans1/project-yeschef",
+            "number": 52,
+            "loop": "dependabot",
+            "opened": "2026-10-29T12:35:36Z",
+            "merged": "2026-10-29T12:41:46Z",
+            "closed": "2026-10-29T12:41:46Z",
+            "unchanged": true,
+            "human_commits": []
+        },
+        {
+            "repo": "jasonevans1/project-yeschef",
+            "number": 51,
+            "loop": "dependabot",
+            "opened": "2026-10-29T12:35:29Z",
+            "merged": "2026-10-29T12:41:48Z",
+            "closed": "2026-10-29T12:41:48Z",
+            "unchanged": true,
+            "human_commits": []
+        },
+        {
+            "repo": "jasonevans1/project-yeschef",
+            "number": 44,
+            "loop": "dependabot",
+            "opened": "2026-10-22T12:35:12Z",
+            "merged": "2026-10-23T02:21:45Z",
+            "closed": "2026-10-23T02:21:45Z",
+            "unchanged": false,
+            "human_commits": [
+                "test: allow Flux upgrades in ComposerConstraintsTest"
+            ]
+        },
+        {
+            "repo": "jasonevans1/project-yeschef",
+            "number": 43,
+            "loop": "dependabot",
+            "opened": "2026-10-22T12:35:04Z",
+            "merged": "2026-10-23T02:00:00Z",
+            "closed": "2026-10-23T02:00:00Z",
+            "unchanged": false,
+            "human_commits": [
+                "test(e2e): close autocomplete before clicking Save in delete-grocery-list spec"
+            ]
+        },
+        {
+            "repo": "jasonevans1/project-yeschef",
+            "number": 35,
+            "loop": "dependabot",
+            "opened": "2026-10-15T22:33:04Z",
+            "merged": "2026-10-15T22:39:35Z",
+            "closed": "2026-10-15T22:39:35Z",
+            "unchanged": true,
+            "human_commits": []
+        },
+        {
+            "repo": "jasonevans1/project-yeschef",
+            "number": 34,
+            "loop": "dependabot",
+            "opened": "2026-10-15T22:32:44Z",
+            "merged": "2026-10-15T22:43:09Z",
+            "closed": "2026-10-15T22:43:09Z",
+            "unchanged": true,
+            "human_commits": []
+        },
+        {
+            "repo": "jasonevans1/project-forklore",
+            "number": 73,
+            "loop": "mutation",
+            "opened": "2026-10-31T15:16:42Z",
+            "merged": "2026-10-31T20:04:20Z",
+            "closed": "2026-10-31T20:04:20Z",
+            "unchanged": true,
+            "human_commits": []
+        },
+        {
+            "repo": "jasonevans1/project-forklore",
+            "number": 69,
+            "loop": "mutation",
+            "opened": "2026-10-24T13:23:56Z",
+            "merged": "2026-10-25T20:37:17Z",
+            "closed": "2026-10-25T20:37:17Z",
+            "unchanged": true,
+            "human_commits": []
+        },
+        {
+            "repo": "jasonevans1/project-forklore",
+            "number": 65,
+            "loop": "mutation",
+            "opened": "2026-10-17T12:52:46Z",
+            "merged": "2026-10-23T21:03:26Z",
+            "closed": "2026-10-23T21:03:26Z",
+            "unchanged": true,
+            "human_commits": []
+        },
+        {
+            "repo": "jasonevans1/project-forklore",
+            "number": 55,
+            "loop": "mutation",
+            "opened": "2026-10-10T15:12:44Z",
+            "merged": "2026-10-14T03:37:53Z",
+            "closed": "2026-10-14T03:37:53Z",
+            "unchanged": true,
+            "human_commits": []
+        },
+        {
+            "repo": "jasonevans1/project-forklore",
+            "number": 46,
+            "loop": "mutation",
+            "opened": "2026-10-03T14:25:33Z",
+            "merged": "2026-10-05T21:37:46Z",
+            "closed": "2026-10-05T21:37:46Z",
+            "unchanged": true,
+            "human_commits": []
+        },
+        {
+            "repo": "jasonevans1/project-forklore",
+            "number": 66,
+            "loop": "larastan",
+            "opened": "2026-10-18T12:29:13Z",
+            "merged": "2026-10-18T12:31:11Z",
+            "closed": "2026-10-18T12:31:11Z",
+            "unchanged": true,
+            "human_commits": []
+        },
+        {
+            "repo": "jasonevans1/project-forklore",
+            "number": 64,
+            "loop": "larastan",
+            "opened": "2026-10-17T12:01:11Z",
+            "merged": "2026-10-17T12:06:25Z",
+            "closed": "2026-10-17T12:06:25Z",
+            "unchanged": true,
+            "human_commits": []
+        },
+        {
+            "repo": "jasonevans1/project-forklore",
+            "number": 62,
+            "loop": "larastan",
+            "opened": "2026-10-16T13:04:10Z",
+            "merged": "2026-10-16T13:06:27Z",
+            "closed": "2026-10-16T13:06:27Z",
+            "unchanged": true,
+            "human_commits": []
+        },
+        {
+            "repo": "jasonevans1/project-forklore",
+            "number": 61,
+            "loop": "larastan",
+            "opened": "2026-10-15T13:07:36Z",
+            "merged": "2026-10-15T13:10:28Z",
+            "closed": "2026-10-15T13:10:28Z",
+            "unchanged": true,
+            "human_commits": []
+        },
+        {
+            "repo": "jasonevans1/project-forklore",
+            "number": 60,
+            "loop": "larastan",
+            "opened": "2026-10-14T13:21:46Z",
+            "merged": "2026-10-15T01:08:51Z",
+            "closed": "2026-10-15T01:08:51Z",
+            "unchanged": true,
+            "human_commits": []
+        },
+        {
+            "repo": "jasonevans1/project-forklore",
+            "number": 58,
+            "loop": "larastan",
+            "opened": "2026-10-13T15:38:11Z",
+            "merged": "2026-10-14T03:39:29Z",
+            "closed": "2026-10-14T03:39:29Z",
+            "unchanged": true,
+            "human_commits": []
+        },
+        {
+            "repo": "jasonevans1/project-forklore",
+            "number": 52,
+            "loop": "larastan",
+            "opened": "2026-10-09T15:01:51Z",
+            "merged": "2026-10-09T15:41:25Z",
+            "closed": "2026-10-09T15:41:25Z",
+            "unchanged": true,
+            "human_commits": []
+        },
+        {
+            "repo": "jasonevans1/project-forklore",
+            "number": 45,
+            "loop": "larastan",
+            "opened": "2026-10-03T13:05:50Z",
+            "merged": "2026-10-05T21:34:12Z",
+            "closed": "2026-10-05T21:34:12Z",
+            "unchanged": true,
+            "human_commits": []
+        },
+        {
+            "repo": "jasonevans1/project-forklore",
+            "number": 41,
+            "loop": "larastan",
+            "opened": "2026-10-02T20:11:00Z",
+            "merged": "2026-10-02T20:17:20Z",
+            "closed": "2026-10-02T20:17:20Z",
+            "unchanged": true,
+            "human_commits": []
+        },
+        {
+            "repo": "jasonevans1/project-forklore",
+            "number": 70,
+            "loop": "security",
+            "opened": "2026-10-26T14:01:48Z",
+            "merged": null,
+            "closed": "2026-10-30T22:22:01Z",
+            "unchanged": true,
+            "human_commits": []
+        },
+        {
+            "repo": "jasonevans1/project-forklore",
+            "number": 67,
+            "loop": "security",
+            "opened": "2026-10-19T14:28:44Z",
+            "merged": "2026-10-23T21:39:37Z",
+            "closed": "2026-10-23T21:39:37Z",
+            "unchanged": true,
+            "human_commits": []
+        },
+        {
+            "repo": "jasonevans1/project-forklore",
+            "number": 37,
+            "loop": "security",
+            "opened": "2026-10-02T03:25:34Z",
+            "merged": "2026-10-02T15:18:14Z",
+            "closed": "2026-10-02T15:18:14Z",
+            "unchanged": true,
+            "human_commits": []
+        },
+        {
+            "repo": "jasonevans1/project-forklore",
+            "number": 36,
+            "loop": "security",
+            "opened": "2026-10-02T03:15:31Z",
+            "merged": "2026-10-02T03:18:40Z",
+            "closed": "2026-10-02T03:18:40Z",
+            "unchanged": true,
+            "human_commits": []
+        },
+        {
+            "repo": "jasonevans1/project-forklore",
+            "number": 72,
+            "loop": "dependabot",
+            "opened": "2026-10-30T15:56:20Z",
+            "merged": "2026-10-30T15:59:06Z",
+            "closed": "2026-10-30T15:59:06Z",
+            "unchanged": true,
+            "human_commits": []
+        },
+        {
+            "repo": "jasonevans1/project-forklore",
+            "number": 71,
+            "loop": "dependabot",
+            "opened": "2026-10-30T15:55:18Z",
+            "merged": "2026-10-30T16:03:41Z",
+            "closed": "2026-10-30T16:03:41Z",
+            "unchanged": true,
+            "human_commits": []
+        },
+        {
+            "repo": "jasonevans1/project-forklore",
+            "number": 68,
+            "loop": "dependabot",
+            "opened": "2026-10-23T15:54:37Z",
+            "merged": "2026-10-23T16:07:05Z",
+            "closed": "2026-10-23T16:07:05Z",
+            "unchanged": true,
+            "human_commits": []
+        },
+        {
+            "repo": "jasonevans1/project-forklore",
+            "number": 63,
+            "loop": "dependabot",
+            "opened": "2026-10-16T15:54:27Z",
+            "merged": "2026-10-16T15:57:57Z",
+            "closed": "2026-10-16T15:57:57Z",
+            "unchanged": true,
+            "human_commits": []
+        },
+        {
+            "repo": "jasonevans1/project-forklore",
+            "number": 53,
+            "loop": "dependabot",
+            "opened": "2026-10-09T16:00:09Z",
+            "merged": "2026-10-09T16:03:26Z",
+            "closed": "2026-10-09T16:03:26Z",
+            "unchanged": true,
+            "human_commits": []
+        },
+        {
+            "repo": "jasonevans1/project-forklore",
+            "number": 35,
+            "loop": "dependabot",
+            "opened": "2026-10-02T02:42:17Z",
+            "merged": "2026-10-02T16:02:44Z",
+            "closed": "2026-10-02T16:02:44Z",
+            "unchanged": true,
+            "human_commits": []
+        },
+        {
+            "repo": "jasonevans1/project-forklore",
+            "number": 34,
+            "loop": "dependabot",
+            "opened": "2026-10-02T02:41:26Z",
+            "merged": "2026-10-02T19:33:27Z",
+            "closed": "2026-10-02T19:33:27Z",
+            "unchanged": true,
+            "human_commits": []
+        }
+    ],
+    "since_adoption": {
+        "opened": 28,
+        "unchanged": 26,
+        "edits": 0,
+        "closed": 1,
+        "deferred": 9
+    }
+}

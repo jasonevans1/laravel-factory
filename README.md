@@ -61,14 +61,63 @@ test, a lint rule, a deterministic step, or a structural change. Build it in the
 app where the failure happened; move it into the factory once a second app hits
 the same class. Then remove the label.
 `guardrail-review.yml` opens a review issue here on the 1st of each month,
-listing every labelled item across the owner's repos.
+listing every labelled item in the adopted apps, with the monthly report.
+
+## Measurement
+
+`scripts/factory-report.php` measures the loops from GitHub's API. It uses no
+Claude, only reads the app repos, and never acts on what it finds. It covers
+every repo of the owner with the `laravel-factory` topic, which `adopt.sh` sets.
+
+| Output | Where | When |
+|---|---|---|
+| **Factory inbox**: what needs you now | the pinned issue labelled `factory-inbox`, rewritten in place | daily, 02:00 UTC (`factory-report.yml`) |
+| **Monthly report**: a report card per app and loop | the `Guardrail review YYYY-MM` issue, for the month before | the 1st, 14:00 UTC (`guardrail-review.yml`) |
+| **Snapshot**: the same numbers plus one record per PR | `reports/YYYY-MM.json` | with the monthly report |
+
+Read the inbox on Mondays and Thursdays (`FACTORY_REVIEW_DAYS`). It shows
+current state: an item disappears once you've dealt with it.
+
+What the numbers mean:
+
+- **Loop PR:** opened by the factory bot on that loop's branch prefix, after
+  adoption. Your own `security/` PRs don't count.
+- **Adoption date:** the first commit whose message contains `laravel-factory`.
+  A repo with the topic but no such commit fails the report.
+- **Merged unchanged:** no commits by people. Merging `main` into the branch
+  isn't an edit. **With edits:** at least one commit by a person.
+- **Trust:** how many of the loop's last 5 merged PRs in that app were unchanged.
+  `n<5` means fewer than 5 have merged. `open-pr` is stricter, because it counts
+  merge commits as edits; the inbox lists loops held back only by that.
+- **Deferred:** deferral issues opened by the loop.
+- **dependency-fix:** Dependabot PRs with a factory commit. They leave the
+  `dependabot` row. Totals since adoption leave out both.
+- **Runs:** *did work* produced a PR, commit, deferral or guardrail label; *no-op*
+  succeeded with nothing to do; *stalled or deferred* failed because of an old
+  open PR or a target it gave up on; *failed* is plumbing.
+- **Guardrails:** `needs-guardrail` labels added, and removed (decided), that month.
+
+Days and months are US Central time. Snapshots are committed straight to `main`,
+which isn't protected; if you protect it, push them to a `reports` branch instead.
+Changing a snapshot's shape means raising its `schema` number.
+
+```bash
+# Locally, with your own gh login
+OWNER=jasonevans1 php scripts/factory-report.php collect > data.json
+php scripts/factory-report.php render --inbox < data.json
+
+# Re-run a month (or run guardrail-review.yml by hand with the month)
+OWNER=jasonevans1 php scripts/factory-report.php collect --month 2026-11 > data.json
+php scripts/factory-report.php render --monthly --month 2026-11 < data.json
+```
 
 ## Layout
 
 ```
-.github/workflows/   reusable workflows (on: workflow_call) + self-test.yml
+.github/workflows/   reusable workflows (on: workflow_call), the reports, self-test.yml
 .github/actions/     setup-app, loop-gate, app-auth, claude, open-pr
 scripts/             deterministic sensors, controllers, ratchets, guards
+reports/             monthly snapshots (JSON), written by guardrail-review.yml
 skills/              Claude Code plugin skills (the fallback actuators)
 hooks/               protect-paths PreToolUse hook
 adopt/adopt.sh       the one entry point for new and existing apps
@@ -97,7 +146,7 @@ laravel new myapp --livewire --pest --npm --git && cd myapp
 
 # New or existing app: local files first, review, commit
 ~/projects/laravel-factory/adopt/adopt.sh --local [--deploy-url https://myapp.com]
-git add -A && git commit -m "Adopt laravel-factory"
+git add -A && git commit -m "Adopt laravel-factory"   # the report dates adoption from this message
 
 # Then GitHub settings (secrets, auto-merge, branch protection, labels)
 git push -u origin main
@@ -115,7 +164,7 @@ What adopt does:
 - enables the plugin in `.claude/settings.json`;
 - creates `.github/agent-memory/`;
 - on GitHub: sets secrets (App secrets for Dependabot too), turns on
-  auto-merge, turns off Dependabot security PRs (the security loop owns
+  auto-merge, adds the `laravel-factory` topic, turns off Dependabot security PRs (the security loop owns
   those), and sets branch protection and labels.
 
 Re-running is safe. Files that exist and aren't factory-managed are reported,
