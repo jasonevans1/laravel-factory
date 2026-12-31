@@ -197,6 +197,7 @@ else
   fi
   [[ -n "$error_sensor" ]] && gh secret set ERROR_TRACKER_TOKEN --repo "$repo" --body "$ERROR_TRACKER_TOKEN"
 
+  gh repo edit "$repo" --add-topic laravel-factory # how factory-report.php finds adopted apps
   gh api -X PATCH "repos/$repo" -F allow_auto_merge=true -F delete_branch_on_merge=true > /dev/null
   # The security loop owns advisories; Dependabot security PRs would duplicate it.
   gh api -X DELETE "repos/$repo/automated-security-fixes" > /dev/null 2>&1 || true
