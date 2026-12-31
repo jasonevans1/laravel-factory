@@ -1,0 +1,36 @@
+[
+ {
+  "author": {
+   "login": "dependabot[bot]"
+  },
+  "commit": {
+   "message": "Bump y",
+   "author": {
+    "name": "dependabot[bot]"
+   },
+   "committer": {
+    "date": "2026-12-20T14:00:00Z"
+   }
+  },
+  "parents": [
+   {}
+  ]
+ },
+ {
+  "author": {
+   "login": "jasonevans1-laravel-factory[bot]"
+  },
+  "commit": {
+   "message": "fix: adapt",
+   "author": {
+    "name": "jasonevans1-laravel-factory[bot]"
+   },
+   "committer": {
+    "date": "2026-12-20T16:00:30Z"
+   }
+  },
+  "parents": [
+   {}
+  ]
+ }
+]

@@ -1,5 +1,22 @@
 [
  {
+  "number": 13,
+  "title": "PR 13",
+  "html_url": "https://github.com/o/app/pull/13",
+  "state": "closed",
+  "head": {
+   "ref": "dependabot/npm/y",
+   "sha": "sha13"
+  },
+  "user": {
+   "login": "dependabot[bot]"
+  },
+  "labels": [],
+  "created_at": "2026-12-20T14:00:00Z",
+  "closed_at": "2026-12-20T18:00:00Z",
+  "merged_at": "2026-12-20T18:00:00Z"
+ },
+ {
   "number": 12,
   "title": "PR 12 for @team",
   "html_url": "https://github.com/o/app/pull/12",

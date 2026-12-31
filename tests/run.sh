@@ -268,7 +268,7 @@ count() { # count <regex> <inbox args...>: how many inbox lines match
 }
 pr() { printf '(.repos[0].prs[] | select(.number == %s))' "$1"; }
 check "report collect: discovers repos by topic" 0 '"repo": "o/app"' -- report collect --since 2026-12-20
-check "report collect: pre-adoption and human PRs excluded" 0 '^2,3,4,5,6,7,9,10,11,12$' -- jq -r '[.repos[0].prs[].number] | sort | join(",")' "$tmp/report.json"
+check "report collect: pre-adoption and human PRs excluded" 0 '^2,3,4,5,6,7,9,10,11,12,13$' -- jq -r '[.repos[0].prs[].number] | sort | join(",")' "$tmp/report.json"
 check "report collect: only loop workflow runs" 0 '^5$' -- jq '.repos[0].runs | length' "$tmp/report.json"
 check "report collect: labelled issues and PRs, each once" 0 '^1,20,21,22$' -- jq -r '[.repos[0].issues[].number] | join(",")' "$tmp/report.json"
 check "report collect: API error fails" 1 'no fixture' -- report collect --since 2026-12-20 --repo o/missing
@@ -348,6 +348,31 @@ DAYS
 check "inbox: custom review days" 0 'Since last review \(Wed 12-30\)' -- env FACTORY_REVIEW_DAYS=Wed php "$s/factory-report.php" render --inbox --today 2026-12-31 < "$tmp/report.json"
 check "inbox: bad review days" 2 'must look like Mon,Thu' -- env FACTORY_REVIEW_DAYS=Monday php "$s/factory-report.php" render --inbox < "$tmp/report.json"
 check "inbox: failure before the PR is stale is plumbing" 0 'runs/102\) run failed' -- inbox "$(pr 12).created_at = \"2026-12-22T18:00:00Z\""
+report collect --month 2026-12 --repo o/app > "$tmp/month.json"
+month() { # month <--monthly|--json> [jq edit of the data]
+  jq "${2:-.}" "$tmp/month.json" | php "$s/factory-report.php" render "$1" --month 2026-12
+}
+check "monthly: loop with an edit" 0 '^\| mutation \| 2 \| 0 \| 1 \| 0 \| 1 \| n&lt;5 \|$' -- month --monthly
+check "monthly: trusted loop" 0 '^\| larastan \| 6 \| 5 \| 0 \| 0 \| 0 \| 5/5 \|$' -- month --monthly
+check "monthly: closed PR" 0 '^\| security \| 1 \| 0 \| 0 \| 1 \| 0 ' -- month --monthly
+check "monthly: fixed Dependabot PR leaves the Dependabot row" 0 '^\| dependabot \| 1 \| 0 \| 0 ' -- month --monthly
+check "monthly: and counts as a dependency-fix" 0 '^\| dependency-fix \| 1 \| 1 \| 0 ' -- month --monthly
+check "monthly: human commit subjects listed" 0 '^- Edited \[#7\].*\(mutation\): `test: strict types`$' -- month --monthly
+check "monthly: totals since adoption" 0 '^Since adoption \(2026-10-01\): 6 of 9 loop PRs merged, 5 unchanged and 1 with edits · 1 closed · 3 deferred$' -- month --monthly
+check "monthly: guardrails from label events" 0 '^Guardrails: 1 labelled, 1 decided' -- month --monthly
+check "monthly: median, no-op and stalled runs" 0 '^\| larastan \| 24 \| 0 \| 1 \| 1 \| 0 \|$' -- month --monthly
+check "monthly: deferral is not plumbing" 0 '^\| mutation \| 24 \| 0 \| 0 \| 1 \| 0 \|$' -- month --monthly
+check "monthly: dependency-fix run that pushed a fix" 0 '^\| dependency-fix \| 4 \| 1 \| 0 \| 0 \| 1 \|$' -- month --monthly
+check "monthly: baseline follows the default branch" 0 '^\| app \| – \| – \| – \| 0 \| 2 \| 1 \|$' -- month --monthly
+check "monthly: guardrail items include PRs" 0 '^- \[ \] \[app #1\].* · closed$' -- month --monthly
+check "monthly: no guardrail items" 0 '^No `needs-guardrail` items' -- month --monthly '.repos[0].issues = []'
+check "monthly: merges after the month are not counted" 0 '^\| larastan \| 6 \| 4 \| 0 \| 0 \| 0 \| n&lt;5 \|$' -- month --monthly "$(pr 6) |= (.merged_at = \"2027-01-01T06:00:00Z\" | .closed_at = .merged_at)"
+check "monthly: the month ends at midnight Central" 0 '^\| larastan \| 6 \| 5 ' -- month --monthly "$(pr 6) |= (.merged_at = \"2027-01-01T05:59:00Z\" | .closed_at = .merged_at)"
+check "monthly: wrong month fails" 1 'collect with --month 2026-11' -- sh -c "php '$s/factory-report.php' render --monthly --month 2026-11 < '$tmp/month.json'"
+check "monthly: bad month is a usage error" 2 'not a YYYY-MM-DD' -- report collect --month 2026-13
+month --json > "$tmp/snapshot.json"
+check "snapshot: schema and month" 0 '^1 2026-12$' -- jq -r '"\(.schema) \(.month)"' "$tmp/snapshot.json"
+check "snapshot: raw PR record" 0 '^o/app mutation false test: strict types$' -- jq -r '.prs[] | select(.number == 7) | "\(.repo) \(.loop) \(.unchanged) \(.human_commits[0])"' "$tmp/snapshot.json"
 check "inbox: runs must cover the last review" 1 'earlier --since' -- inbox '.since = "2026-12-30"'
 
 # --- diff-guard.php + test-integrity.php (real git repo) ---------------------

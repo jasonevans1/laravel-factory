@@ -1,10 +1,13 @@
 <?php
-// Usage: factory-report.php collect [--since YYYY-MM-DD] [--repo owner/name]... > data.json
+// Usage: factory-report.php collect [--since YYYY-MM-DD | --month YYYY-MM] [--repo owner/name]... > data.json
 //        factory-report.php render --inbox [--today YYYY-MM-DD] < data.json
+//        factory-report.php render --monthly|--json --month YYYY-MM < data.json
 // Measures the factory's own loops. collect makes every API call (read-only);
-// render is pure: data.json in, Markdown out.
+// render is pure: data.json in, Markdown (or the JSON snapshot) out.
 //   --since  how far back to fetch workflow runs (default: 8 days). PRs always
 //            go back to adoption, because trust needs them.
+//   --month  collect what the monthly report needs: that month's runs, label
+//            events, and the Larastan baseline at the last 6 month ends.
 //   --repo   overrides discovery ($OWNER's repos with the laravel-factory topic).
 // Env: OWNER, FACTORY_BOT_LOGIN, FACTORY_REVIEW_DAYS (default Mon,Thu),
 //      FACTORY_REPORT_FIXTURES=dir reads dir/<sanitized-endpoint>.json, not GitHub.
@@ -24,6 +27,8 @@ const TRUST = 5;          // same as open-pr's trust-threshold
 const WARN_DAYS = 5;      // flag an open loop PR
 const STALE_DAYS = 7;     // same as loop-gate's max-age-days
 const INACTIVE_DAYS = 50; // GitHub disables schedules at 60
+const JSON = JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR;
+const BASELINE_MONTHS = 6;
 const PARALLEL = 6;
 
 date_default_timezone_set('America/Chicago');
@@ -37,7 +42,7 @@ function fail(string $message, int $code = 1): never
 
 function usage(): never
 {
-    fail("usage: collect [--since DATE] [--repo owner/name]... | render --inbox [--today DATE]", 2);
+    fail('usage: collect [--since DATE | --month YYYY-MM] [--repo owner/name]... | render --inbox [--today DATE] | render --monthly|--json --month YYYY-MM', 2);
 }
 
 function dateArg(?string $value): string
@@ -45,6 +50,17 @@ function dateArg(?string $value): string
     $date = DateTimeImmutable::createFromFormat('!Y-m-d', (string) $value);
 
     return $date && $date->format('Y-m-d') === $value ? $value : fail("not a YYYY-MM-DD date: $value", 2);
+}
+
+function monthArg(?string $value): string
+{
+    return substr(dateArg("$value-01"), 0, 7);
+}
+
+/** The month $n months before $month. */
+function monthsBefore(string $month, int $n): string
+{
+    return date('Y-m', strtotime("$month-01 -$n month"));
 }
 
 // --- collect -----------------------------------------------------------------
@@ -111,7 +127,7 @@ function loopOf(array $pr): ?string
     return null;
 }
 
-function collect(array $repos, string $since): array
+function collect(array $repos, string $since, ?string $month): array
 {
     if (! $repos) {
         $owner = getenv('OWNER') ?: fail('set OWNER or pass --repo', 2);
@@ -122,11 +138,12 @@ function collect(array $repos, string $since): array
     return [
         'generated_at' => gmdate('Y-m-d\TH:i:s\Z'),
         'since' => $since,
-        'repos' => array_map(fn ($repo) => collectRepo($repo, $since), $repos),
+        'month' => $month,
+        'repos' => array_map(fn ($repo) => collectRepo($repo, $since, $month), $repos),
     ];
 }
 
-function collectRepo(string $repo, string $since): array
+function collectRepo(string $repo, string $since, ?string $month): array
 {
     $got = api([
         'repo' => "repos/$repo",
@@ -134,6 +151,7 @@ function collectRepo(string $repo, string $since): array
         'pulls' => "repos/$repo/pulls?state=all&per_page=100",
         'issues' => "repos/$repo/issues?state=all&per_page=100",
         'runs' => "repos/$repo/actions/runs?created=%3E%3D$since&per_page=100",
+        ...($month ? ['events' => "repos/$repo/issues/events?per_page=100"] : []),
     ]);
 
     $adoption = array_filter($got['commits'], fn ($c) => str_contains($c['commit']['message'], 'laravel-factory'));
@@ -166,6 +184,7 @@ function collectRepo(string $repo, string $since): array
     foreach ($prs as $n => &$pr) {
         $pr['commits'] = array_map(fn ($c) => [
             'author' => $c['author']['login'] ?? $c['commit']['author']['name'],
+            'date' => $c['commit']['committer']['date'],
             'merge' => count($c['parents']) > 1,
             'subject' => strtok($c['commit']['message'], "\n"),
         ], $extra["commits $n"]);
@@ -215,28 +234,74 @@ function collectRepo(string $repo, string $since): array
         'prs' => array_values($prs),
         'issues' => $issues,
         'runs' => $runs,
+        ...($month ? [
+            'baseline' => baselines($repo, $got['commits'], $adopted, $month),
+            'guardrail_events' => array_values(array_map(
+                fn ($e) => ['event' => $e['event'], 'number' => $e['issue']['number'], 'created_at' => $e['created_at']],
+                array_filter($got['events'], fn ($e) => ($e['label']['name'] ?? '') === 'needs-guardrail'),
+            )),
+        ] : []),
     ];
+}
+
+/** Entries in phpstan-baseline.php at each month end since adoption (null before it). */
+function baselines(string $repo, array $commits, string $adopted, string $month): array
+{
+    $bySha = array_column($commits, null, 'sha');
+    $trees = [];
+    $counts = [];
+    for ($i = BASELINE_MONTHS - 1; $i >= 0; $i--) {
+        $m = monthsBefore($month, $i);
+        $counts[$m] = null;
+        // First parents only: what the default branch held, not when side branches were written.
+        $commit = $commits[0];
+        while ($commit && substr(day($commit['commit']['committer']['date']), 0, 7) > $m) {
+            $commit = $bySha[$commit['parents'][0]['sha'] ?? ''] ?? null;
+        }
+        if ($commit && $commit['commit']['committer']['date'] >= $adopted) {
+            $trees[$m] = "repos/$repo/git/trees/{$commit['sha']}";
+        }
+    }
+    $blobs = [];
+    foreach (api($trees) as $m => $tree) {
+        $sha = array_column($tree['tree'], 'sha', 'path')['phpstan-baseline.php'] ?? null;
+        $counts[$m] = 0; // no file: at the set point
+        if ($sha) {
+            $blobs[$m] = "repos/$repo/git/blobs/$sha";
+        }
+    }
+    foreach (api($blobs) as $m => $blob) { // counted as text: never run PHP from another repo
+        $counts[$m] = substr_count(base64_decode($blob['content']), '$ignoreErrors[] =');
+    }
+
+    return $counts;
 }
 
 // --- definitions -------------------------------------------------------------
 
-/** Every commit is by the loop's bot. Merge commits bring in main; they aren't edits. */
+/** Commits by people. Merge commits bring in main; they aren't edits. */
+function humanCommits(array $pr, bool $ignoreMerges = true): array
+{
+    $bots = $pr['loop'] === 'dependabot' ? [DEPENDABOT, BOT] : [BOT];
+
+    return array_filter($pr['commits'], fn ($c) => ! in_array($c['author'], $bots, true) && ! ($ignoreMerges && $c['merge']));
+}
+
 function unchanged(array $pr, bool $ignoreMerges = true): bool
 {
-    $bot = $pr['loop'] === 'dependabot' ? DEPENDABOT : BOT;
-    foreach ($pr['commits'] as $commit) {
-        if ($commit['author'] !== $bot && ! ($ignoreMerges && $commit['merge'])) {
-            return false;
-        }
-    }
+    return ! humanCommits($pr, $ignoreMerges);
+}
 
-    return true;
+/** The report row: a Dependabot PR with a factory commit is a dependency-fix, and only that. */
+function row(array $pr): string
+{
+    return $pr['loop'] === 'dependabot' && in_array(BOT, array_column($pr['commits'], 'author'), true) ? 'dependency-fix' : $pr['loop'];
 }
 
 /** The last merged PRs of one loop in one repo, newest first. */
 function lastMerged(array $repo, string $loop, string $by): array
 {
-    $merged = array_filter($repo['prs'], fn ($pr) => $pr['loop'] === $loop && $pr['merged_at']);
+    $merged = array_filter($repo['prs'], fn ($pr) => row($pr) === $loop && $pr['merged_at']);
     usort($merged, fn ($a, $b) => $b[$by] <=> $a[$by]);
 
     return array_slice($merged, 0, TRUST);
@@ -327,8 +392,7 @@ function renderInbox(array $data, string $today): string
             $days = age($pr['created_at'], $today);
             if ($pr['loop'] === 'dependabot') { // merges itself when green
                 if ($open && $pr['ci_red']) {
-                    $tried = in_array('dependency-fix-attempted', $pr['labels'], true)
-                        || in_array(BOT, array_column($pr['commits'], 'author'), true);
+                    $tried = in_array('dependency-fix-attempted', $pr['labels'], true) || row($pr) === 'dependency-fix';
                     $plumbing[] = item($name, $pr, "{$days}d · CI red, dependency-fix ".($tried ? 'tried' : 'has not tried yet'));
                 }
                 continue;
@@ -394,6 +458,213 @@ function renderInbox(array $data, string $today): string
     return $out;
 }
 
+/** The repo as it stood when $month ended: later PRs dropped, later merges undone. */
+function asOf(array $repo, string $month): array
+{
+    $after = fn (?string $t) => $t !== null && inMonth($t) > $month;
+    foreach (['prs', 'issues'] as $kind) {
+        $repo[$kind] = array_values(array_filter($repo[$kind], fn ($it) => ! $after($it['created_at'])));
+        foreach ($repo[$kind] as &$it) {
+            if ($after($it['closed_at'])) {
+                $it['closed_at'] = null;
+                if ($kind === 'prs') {
+                    $it['merged_at'] = null;
+                }
+            }
+        }
+        unset($it);
+    }
+
+    return $repo;
+}
+
+function inMonth(string $timestamp): string
+{
+    return substr(day($timestamp), 0, 7);
+}
+
+function median(array $values): ?float
+{
+    sort($values);
+    $n = count($values);
+
+    return $n ? round(($values[intdiv($n - 1, 2)] + $values[intdiv($n, 2)]) / 2, 1) : null;
+}
+
+/** PR and deferral counts. $in decides which timestamps count. */
+function tally(array $prs, array $deferrals, callable $in): array
+{
+    $merged = array_filter($prs, fn ($pr) => $pr['merged_at'] && $in($pr['merged_at']));
+
+    return [
+        'opened' => count(array_filter($prs, fn ($pr) => $in($pr['created_at']))),
+        'unchanged' => $unchanged = count(array_filter($merged, unchanged(...))),
+        'edits' => count($merged) - $unchanged,
+        'closed' => count(array_filter($prs, fn ($pr) => ! $pr['merged_at'] && $pr['closed_at'] && $in($pr['closed_at']))),
+        'deferred' => count(array_filter($deferrals, fn ($issue) => $in($issue['created_at']))),
+    ];
+}
+
+/** success: the run produced a PR, commit, deferral or guardrail label. noop: it had nothing to do. */
+function runHealth(array $run, array $repo): ?string
+{
+    if ($run['conclusion'] === null) {
+        return null; // still running
+    }
+    if (in_array($run['conclusion'], FAILED, true)) {
+        return explained($run, $repo) ? 'stalled' : 'failure';
+    }
+    $fix = $run['loop'] === 'dependabot';
+    $made = [];
+    foreach ($repo['prs'] as $pr) {
+        if ($pr['loop'] === $run['loop']) {
+            $made = [...$made, ...($fix ? array_column(array_filter($pr['commits'], fn ($c) => $c['author'] === BOT), 'date') : [$pr['created_at']])];
+        }
+    }
+    $made = [...$made, ...($fix
+        ? array_column($repo['guardrail_events'], 'created_at')
+        : array_column(array_filter($repo['issues'], fn ($i) => in_array(LOOPS[$run['loop']]['deferred'], $i['labels'], true)), 'created_at'))];
+
+    return array_filter($made, fn ($t) => $t >= $run['created_at'] && $t <= $run['updated_at']) ? 'success' : 'noop';
+}
+
+/** The month's numbers: the JSON snapshot, and all the Markdown is made from. Keep the shape stable or bump schema. */
+function monthly(array $data, string $month): array
+{
+    ($data['month'] ?? null) === $month || fail("collect with --month $month first");
+    $in = fn (string $t) => inMonth($t) === $month;
+    $rows = [...array_keys(LOOPS), 'dependency-fix'];
+    $health = ['success' => 0, 'noop' => 0, 'stalled' => 0, 'failure' => 0];
+    $out = ['schema' => 1, 'month' => $month, 'generated_at' => $data['generated_at'], 'apps' => [], 'loops' => [], 'guardrails' => ['labelled' => 0, 'decided' => 0], 'prs' => []];
+    $hours = [];
+    foreach ($data['repos'] as $raw) {
+        if (inMonth($raw['adopted_at']) > $month) {
+            continue;
+        }
+        $repo = asOf($raw, $month);
+        $app = ['adopted' => day($repo['adopted_at']), 'loops' => []];
+        foreach ($rows as $row) {
+            $prs = array_filter($repo['prs'], fn ($pr) => row($pr) === $row);
+            $label = LOOPS[$row]['deferred'] ?? null;
+            $deferrals = array_filter($repo['issues'], fn ($i) => $label && in_array($label, $i['labels'], true));
+            $counts = tally($prs, $deferrals, $in);
+            if (array_filter($counts)) {
+                $app['loops'][$row] = $counts + ['trust' => trust($repo, $row)];
+            }
+            foreach ($prs as $pr) {
+                if ($pr['merged_at'] && $in($pr['merged_at'])) {
+                    $hours[$row][] = (strtotime($pr['merged_at']) - strtotime($pr['created_at'])) / 3600;
+                }
+                if ($in($pr['created_at']) || ($pr['closed_at'] && $in($pr['closed_at']))) {
+                    $out['prs'][] = [
+                        'repo' => $repo['repo'],
+                        'number' => $pr['number'],
+                        'loop' => $row,
+                        'opened' => $pr['created_at'],
+                        'merged' => $pr['merged_at'],
+                        'closed' => $pr['closed_at'],
+                        'unchanged' => unchanged($pr),
+                        'human_commits' => array_values(array_column(humanCommits($pr), 'subject')),
+                    ];
+                }
+            }
+        }
+        $deferrals = array_filter($repo['issues'], fn ($i) => array_intersect($i['labels'], array_filter(array_column(LOOPS, 'deferred'))));
+        $app['since_adoption'] = tally(array_filter($repo['prs'], fn ($pr) => $pr['loop'] !== 'dependabot'), $deferrals, fn () => true);
+        $app['baseline'] = $repo['baseline'];
+        foreach ($raw['runs'] as $run) {
+            // The raw repo: what a run did is judged by its own time window.
+            if ($in($run['created_at']) && ($result = runHealth($run, $raw))) {
+                $row = $run['loop'] === 'dependabot' ? 'dependency-fix' : $run['loop'];
+                $out['loops'][$row]['runs'] ??= $health;
+                $out['loops'][$row]['runs'][$result]++;
+            }
+        }
+        foreach ($repo['guardrail_events'] as $event) {
+            if ($in($event['created_at'])) {
+                $out['guardrails'][$event['event'] === 'labeled' ? 'labelled' : 'decided']++;
+            }
+        }
+        $out['apps'][$repo['repo']] = $app;
+    }
+    $loops = [];
+    foreach ($rows as $row) {
+        if (isset($hours[$row]) || isset($out['loops'][$row])) {
+            $loops[$row] = ['median_hours_to_merge' => median($hours[$row] ?? []), 'runs' => $out['loops'][$row]['runs'] ?? $health];
+        }
+    }
+    $out['loops'] = $loops;
+    $out['since_adoption'] = [];
+    foreach (array_column($out['apps'], 'since_adoption') as $totals) {
+        foreach ($totals as $key => $n) {
+            $out['since_adoption'][$key] = ($out['since_adoption'][$key] ?? 0) + $n;
+        }
+    }
+
+    return $out;
+}
+
+function renderMonthly(array $data, string $month): string
+{
+    $m = monthly($data, $month);
+    $items = [];
+    foreach ($data['repos'] as $repo) {
+        foreach ($repo['issues'] as $issue) {
+            if (in_array('needs-guardrail', $issue['labels'], true)) {
+                $items[] = '- [ ] '.substr(item($repo['repo'], $issue, $issue['closed_at'] ? 'closed' : 'open'), 2);
+            }
+        }
+    }
+    $out = $items ? <<<'MD'
+        Each item is a loop failure. For each, decide:
+
+        - What class of problem is it?
+        - Guardrail: a test, a lint rule, a deterministic step, or a structural change? Or none.
+        - Build it in the app where it failed; in the factory if a second app hit the same class.
+
+        Remove the `needs-guardrail` label once decided.
+
+
+        MD.implode("\n", $items)."\n" : "No `needs-guardrail` items.\n";
+
+    $out .= "\n## Factory report $month\n";
+    $total = fn (array $t) => ($t['unchanged'] + $t['edits'])." of {$t['opened']} loop PRs merged, {$t['unchanged']} unchanged and {$t['edits']} with edits · {$t['closed']} closed · {$t['deferred']} deferred";
+    foreach ($m['apps'] as $name => $app) {
+        $out .= "\n### ".basename($name)."\n\n";
+        if ($app['loops']) {
+            $out .= "| Loop | Opened | Merged unchanged | With edits | Closed | Deferred | Trust |\n|---|---:|---:|---:|---:|---:|---|\n";
+            foreach ($app['loops'] as $loop => $c) {
+                $out .= "| $loop | {$c['opened']} | {$c['unchanged']} | {$c['edits']} | {$c['closed']} | {$c['deferred']} | ".str_replace('<', '&lt;', $c['trust'])." |\n";
+            }
+            $out .= "\n";
+        }
+        foreach ($m['prs'] as $pr) {
+            if ($pr['repo'] === $name && $pr['merged'] && inMonth($pr['merged']) === $month && $pr['human_commits']) {
+                $subjects = implode(', ', array_map(fn ($s) => '`'.str_replace('`', "'", $s).'`', $pr['human_commits']));
+                $out .= "- Edited [#{$pr['number']}](https://github.com/$name/pull/{$pr['number']}) ({$pr['loop']}): $subjects\n";
+            }
+        }
+        $out = rtrim($out)."\n\nSince adoption ({$app['adopted']}): ".$total($app['since_adoption'])."\n";
+    }
+    if ($m['since_adoption']) {
+        $out .= "\n### All apps\n\nSince adoption: ".$total($m['since_adoption'])."\n";
+    }
+    $out .= "Guardrails: {$m['guardrails']['labelled']} labelled, {$m['guardrails']['decided']} decided (label removed) this month\n";
+
+    $out .= "\n| Loop | Median hours to merge | Runs that did work | No-op | Stalled or deferred | Failed (plumbing) |\n|---|---:|---:|---:|---:|---:|\n";
+    foreach ($m['loops'] as $loop => $l) {
+        $out .= "| $loop | ".($l['median_hours_to_merge'] ?? '–')." | {$l['runs']['success']} | {$l['runs']['noop']} | {$l['runs']['stalled']} | {$l['runs']['failure']} |\n";
+    }
+
+    $months = array_map(fn ($i) => monthsBefore($month, $i), range(BASELINE_MONTHS - 1, 0));
+    $out .= "\nLarastan baseline entries at month end:\n\n| App | ".implode(' | ', $months)." |\n|---|".str_repeat('---:|', BASELINE_MONTHS)."\n";
+    foreach ($m['apps'] as $name => $app) {
+        $out .= '| '.basename($name).' | '.implode(' | ', array_map(fn ($n) => $n ?? '–', $app['baseline']))." |\n";
+    }
+
+    return $out;
+}
+
 // --- main --------------------------------------------------------------------
 
 if (realpath($argv[0]) === __FILE__) { // tests include this file for its functions
@@ -401,23 +672,29 @@ if (realpath($argv[0]) === __FILE__) { // tests include this file for its functi
     $repos = [];
     $since = date('Y-m-d', strtotime('-8 days'));
     $today = date('Y-m-d');
-    $inbox = false;
+    $month = $output = null;
     for ($i = 2; $i < $argc; $i++) {
         match ("$command {$argv[$i]}") {
             'collect --since' => $since = dateArg($argv[++$i] ?? null),
+            'collect --month', 'render --month' => $month = monthArg($argv[++$i] ?? null),
             'collect --repo' => $repos[] = preg_match('#^[\w.-]+/[\w.-]+$#', $argv[++$i] ?? '') ? $argv[$i] : usage(),
-            'render --inbox' => $inbox = true,
+            'render --inbox', 'render --monthly', 'render --json' => $output = substr($argv[$i], 2),
             'render --today' => $today = dateArg($argv[++$i] ?? null),
             default => usage(),
         };
     }
 
     if ($command === 'collect') {
-        echo json_encode(collect($repos, $since), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), "\n";
-    } elseif ($command === 'render' && $inbox) {
+        $since = $month ? "$month-01" : $since;
+        echo json_encode(collect($repos, $since, $month), JSON), "\n";
+    } elseif ($command === 'render' && $output && ($output === 'inbox' || $month)) {
         $data = json_decode(stream_get_contents(STDIN), true);
         isset($data['repos'], $data['since']) || fail('stdin is not collect output');
-        echo renderInbox($data, $today);
+        echo match ($output) {
+            'inbox' => renderInbox($data, $today),
+            'monthly' => renderMonthly($data, $month),
+            'json' => json_encode(monthly($data, $month), JSON)."\n",
+        };
     } else {
         usage();
     }

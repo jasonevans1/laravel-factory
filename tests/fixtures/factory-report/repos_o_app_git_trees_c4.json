@@ -1,0 +1,12 @@
+{
+ "tree": [
+  {
+   "path": "app",
+   "sha": "x"
+  },
+  {
+   "path": "phpstan-baseline.php",
+   "sha": "b4"
+  }
+ ]
+}
