@@ -1,0 +1,31 @@
+[
+ {
+  "author": {
+   "login": "jasonevans1-laravel-factory[bot]"
+  },
+  "commit": {
+   "message": "larastan: fix",
+   "author": {
+    "name": "jasonevans1-laravel-factory[bot]"
+   }
+  },
+  "parents": [
+   {}
+  ]
+ },
+ {
+  "author": {
+   "login": "human"
+  },
+  "commit": {
+   "message": "Merge branch 'main' into larastan/f4",
+   "author": {
+    "name": "human"
+   }
+  },
+  "parents": [
+   {},
+   {}
+  ]
+ }
+]

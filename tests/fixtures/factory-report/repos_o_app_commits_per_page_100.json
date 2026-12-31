@@ -1,0 +1,26 @@
+[
+ {
+  "commit": {
+   "message": "docs: describe laravel-factory",
+   "committer": {
+    "date": "2026-11-01T18:00:00Z"
+   }
+  }
+ },
+ {
+  "commit": {
+   "message": "Adopt laravel-factory",
+   "committer": {
+    "date": "2026-10-01T18:00:00Z"
+   }
+  }
+ },
+ {
+  "commit": {
+   "message": "Initial commit",
+   "committer": {
+    "date": "2026-09-01T18:00:00Z"
+   }
+  }
+ }
+]

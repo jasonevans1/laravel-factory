@@ -1,0 +1,11 @@
+{
+ "total_count": 2,
+ "check_runs": [
+  {
+   "conclusion": "success"
+  },
+  {
+   "conclusion": "failure"
+  }
+ ]
+}

@@ -254,6 +254,102 @@ check "hook: blocks exact file" 2 'composer.lock' -- hook "composer.json,compose
 check "hook: allows other paths" 0 '^$' -- hook "composer.json,tests/" /work/app/Models/User.php
 check "hook: relative paths" 2 'protected' -- hook "app/" app/Models/User.php
 
+# --- factory-report.php ------------------------------------------------------
+# The fixture repo o/app is described by its API responses; "today" is Thu 2026-12-31.
+report() { env FACTORY_REPORT_FIXTURES="$fx/factory-report" OWNER=o php "$s/factory-report.php" "$@"; }
+report collect --since 2026-12-20 --repo o/app > "$tmp/report.json"
+inbox() { # inbox [jq edit of data.json] [today]
+  jq "${1:-.}" "$tmp/report.json" | php "$s/factory-report.php" render --inbox --today "${2:-2026-12-31}"
+}
+count() { # count <regex> <inbox args...>: how many inbox lines match
+  local re=$1
+  shift
+  inbox "$@" | grep -Ec -- "$re" || true
+}
+pr() { printf '(.repos[0].prs[] | select(.number == %s))' "$1"; }
+check "report collect: discovers repos by topic" 0 '"repo": "o/app"' -- report collect --since 2026-12-20
+check "report collect: pre-adoption and human PRs excluded" 0 '^2,3,4,5,6,7,9,10,11,12$' -- jq -r '[.repos[0].prs[].number] | sort | join(",")' "$tmp/report.json"
+check "report collect: only loop workflow runs" 0 '^5$' -- jq '.repos[0].runs | length' "$tmp/report.json"
+check "report collect: only loop issues" 0 '^20,21,22$' -- jq -r '[.repos[0].issues[].number] | join(",")' "$tmp/report.json"
+check "report collect: API error fails" 1 'no fixture' -- report collect --since 2026-12-20 --repo o/missing
+printf '#!/bin/sh\necho "HTTP 502" >&2\nexit 1\n' > "$tmp/fakebin/gh" && chmod +x "$tmp/fakebin/gh"
+check "report collect: gh failure fails" 1 'GET repos/o/app: HTTP 502' -- env PATH="$tmp/fakebin:$PATH" php "$s/factory-report.php" collect --repo o/app
+check "report collect: bad date is a usage error" 2 'not a YYYY-MM-DD' -- report collect --since yesterday
+check "report render: garbage input fails" 1 'not collect output' -- sh -c "echo '' | php '$s/factory-report.php' render --inbox"
+
+cat > "$tmp/fakebin/gh" <<'SH'
+#!/bin/sh
+# gh api --paginate --slurp <endpoint>: two pages of each listing
+case "$4" in
+  */commits\?*) echo '[[{"commit":{"message":"recent","committer":{"date":"2026-12-02T00:00:00Z"}}}],[{"commit":{"message":"Adopt laravel-factory","committer":{"date":"2026-12-01T00:00:00Z"}}}]]' ;;
+  */runs\?*) r='{"path":".github/workflows/factory-larastan-loop.yml","name":"larastan-loop","html_url":"u","conclusion":"success","created_at":"2026-12-03T00:00:00Z","updated_at":"2026-12-03T00:01:00Z"}'
+    echo "[{\"total_count\":${FAKE_TOTAL:-2},\"workflow_runs\":[$r]},{\"total_count\":2,\"workflow_runs\":[$r]}]" ;;
+  */pulls\?*|*/issues\?*) echo '[[]]' ;;
+  *) echo '[{"pushed_at":"2026-12-03T00:00:00Z"}]' ;;
+esac
+SH
+paged() { env PATH="$tmp/fakebin:$PATH" "$@" php "$s/factory-report.php" collect --repo o/app; }
+check "report collect: adoption commit found on page 2" 0 '"adopted_at": "2026-12-01T00:00:00Z"' -- paged
+check "report collect: runs merged across pages" 0 '^2$' -- sh -c "PATH='$tmp/fakebin:$PATH' php '$s/factory-report.php' collect --repo o/app | jq '.repos[0].runs | length'"
+check "report collect: truncated listing fails" 1 'truncated a listing' -- paged FAKE_TOTAL=1500
+
+defs() { # defs <php expression over $repo and $pr(n)> [jq edit]
+  jq "${2:-.}" "$tmp/report.json" > "$tmp/report-edit.json"
+  php -r 'require $argv[1]; $repo = json_decode(file_get_contents($argv[2]), true)["repos"][0];
+    $pr = fn ($n) => array_column($repo["prs"], null, "number")[$n];
+    echo json_encode(eval("return $argv[3];")), "\n";' "$s/factory-report.php" "$tmp/report-edit.json" "$1"
+}
+check "report: bot commits only -> unchanged" 0 '^true$' -- defs 'unchanged($pr(2))'
+check "report: human merge of main -> unchanged" 0 '^true$' -- defs 'unchanged($pr(4))'
+check "report: human commit -> edits" 0 '^false$' -- defs 'unchanged($pr(7))'
+check "report: trust 5/5" 0 '^"5\\/5"$' -- defs 'trust($repo, "larastan")'
+check "report: trust 4/5" 0 '^"4\\/5"$' -- defs 'trust($repo, "larastan")' "$(pr 5).commits += [{author: \"human\", merge: false, subject: \"fix\"}]"
+check "report: trust n<5" 0 '^"n<5"$' -- defs 'trust($repo, "larastan")' "del$(pr 5)"
+check "report: trust uses only the last 5 merged" 0 '^"5\\/5"$' -- defs 'trust($repo, "larastan")' '.repos[0].prs += [.repos[0].prs[] | select(.number == 7) | .number = 99 | .loop = "larastan"]'
+check "report: days are Central, not UTC" 0 '^"2026-12-28"$' -- defs 'day("2026-12-29T05:59:00Z")'
+
+check "inbox: header activity" 0 '^Since last review \(Mon 12-28\): 1 merged · 0 opened · 1 failed run$' -- inbox
+check "inbox: header counts" 0 '^Review now: 2 · Decide: 3 · Plumbing: 2 · Promote: 1$' -- inbox
+check "inbox: next review includes today" 0 'Next review: Thursday$' -- inbox
+check "inbox: 5 days old is flagged" 0 'app #9\].* · 5d ⚠$' -- inbox
+check "inbox: 4 days old is not" 0 'app #9\].* · 4d$' -- inbox . 2026-12-30
+check "inbox: red CI goes last, even when older" 0 '^#9 #10 $' -- sh -c "php '$s/factory-report.php' render --inbox --today 2026-12-31 < '$tmp/report.json' | sed -n '/### Review now/,/### Decide/p' | grep -Eo '#[0-9]+' | tr '\n' ' '"
+check "inbox: titles are inert code spans" 0 '`PR 9 for @team`' -- inbox
+check "inbox: guardrail + deferral is one line" 0 '^1$' -- count 'app #20\].*needs guardrail, deferred$'
+check "inbox: closed deferral is gone" 0 '^0$' -- count 'app #22\]'
+check "inbox: closed item keeps its guardrail line until unlabelled" 0 'app #22\].*needs guardrail, deferred, closed$' -- inbox '(.repos[0].issues[] | select(.number == 22)).labels += ["needs-guardrail"]'
+check "inbox: closed unmerged PR" 0 'app #12\].*closed without merging 2d ago' -- inbox
+check "inbox: closed unmerged PR drops off after 7 days" 0 '^0$' -- count 'app #12\]' '.since = "2026-12-20"' 2027-01-06
+check "inbox: red Dependabot PR only under plumbing" 0 '^1$' -- count 'app #11\].*CI red, dependency-fix tried$'
+check "inbox: Dependabot PR not tried yet" 0 'dependency-fix has not tried yet' -- inbox "$(pr 11).labels = []"
+check "inbox: unexplained failed run listed" 0 'app dependency-fix\]\(.*/103\) run failed' -- inbox
+check "inbox: stalled and deferred failures are not plumbing" 0 '^0$' -- count 'runs/10[12]'
+check "inbox: deferral no longer explains the run" 0 'runs/101\) run failed' -- inbox '.repos[0].issues = []'
+check "inbox: inactive at 50 days" 0 'no pushes for 50d' -- inbox '.repos[0].pushed_at = "2026-11-11T18:00:00Z"'
+check "inbox: active at 49 days" 0 '^0$' -- count 'no pushes' '.repos[0].pushed_at = "2026-11-12T18:00:00Z"'
+check "inbox: 5/5 with a merge commit qualifies" 0 'app larastan: 5/5 .*held back by a merge commit on \[#4\]' -- inbox
+check "inbox: 4/5 does not (human edit)" 0 '^0$' -- count 'qualifies' "$(pr 5).commits += [{author: \"human\", merge: false, subject: \"fix\"}]"
+check "inbox: n<5 does not" 0 '^0$' -- count 'qualifies' "del$(pr 5)"
+check "inbox: already auto-merging is not listed" 0 '^0$' -- count 'qualifies' "$(pr 4).commits |= .[:1]"
+quiet='.repos[0] |= (.prs = [] | .issues = [] | .runs = [])'
+check "inbox: empty sections hidden" 0 '^0$' -- count '^###' "$quiet"
+check "inbox: header always shown" 0 '^Review now: 0 · Decide: 0 · Plumbing: 0 · Promote: 0$' -- inbox "$quiet"
+while read -r today last; do
+  check "inbox: last review seen from $today" 0 "Since last review \($last\)" -- inbox . "$today"
+done <<'DAYS'
+2026-12-28 Thu 12-24
+2026-12-29 Mon 12-28
+2026-12-30 Mon 12-28
+2026-12-31 Mon 12-28
+2027-01-01 Thu 12-31
+2027-01-02 Thu 12-31
+2027-01-03 Thu 12-31
+DAYS
+check "inbox: custom review days" 0 'Since last review \(Wed 12-30\)' -- env FACTORY_REVIEW_DAYS=Wed php "$s/factory-report.php" render --inbox --today 2026-12-31 < "$tmp/report.json"
+check "inbox: bad review days" 2 'must look like Mon,Thu' -- env FACTORY_REVIEW_DAYS=Monday php "$s/factory-report.php" render --inbox < "$tmp/report.json"
+check "inbox: failure before the PR is stale is plumbing" 0 'runs/102\) run failed' -- inbox "$(pr 12).created_at = \"2026-12-22T18:00:00Z\""
+check "inbox: runs must cover the last review" 1 'earlier --since' -- inbox '.since = "2026-12-30"'
+
 # --- diff-guard.php + test-integrity.php (real git repo) ---------------------
 repo="$tmp/repo"
 mkdir -p "$repo/app" "$repo/tests/Unit"

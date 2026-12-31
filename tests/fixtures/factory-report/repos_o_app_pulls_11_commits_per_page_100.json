@@ -1,0 +1,16 @@
+[
+ {
+  "author": {
+   "login": "dependabot[bot]"
+  },
+  "commit": {
+   "message": "Bump x",
+   "author": {
+    "name": "dependabot[bot]"
+   }
+  },
+  "parents": [
+   {}
+  ]
+ }
+]
