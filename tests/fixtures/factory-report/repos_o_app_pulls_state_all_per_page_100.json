@@ -206,7 +206,11 @@
   "user": {
    "login": "jasonevans1-laravel-factory[bot]"
   },
-  "labels": [],
+  "labels": [
+   {
+    "name": "needs-guardrail"
+   }
+  ],
   "created_at": "2026-09-02T18:00:00Z",
   "closed_at": "2026-09-03T18:00:00Z",
   "merged_at": "2026-09-03T18:00:00Z"
