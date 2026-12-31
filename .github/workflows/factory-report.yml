@@ -1,0 +1,58 @@
+name: factory-report
+
+# Daily: rewrite the body of the one open issue labelled factory-inbox with what
+# needs review (scripts/factory-report.php; no Claude). It edits, never comments,
+# so there are no notifications. Pin the issue by hand once.
+# 02:00 UTC is 8 PM Central (standard time): after the day's loops, which GitHub
+# starts hours late, and early enough that a late run is still ready by morning.
+# ponytail: the built-in token only reads public repos; a private app needs the
+# factory App token here.
+
+on:
+  schedule:
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: factory-report
+  cancel-in-progress: false
+
+jobs:
+  inbox:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          coverage: none
+      - name: Collect and render
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          php scripts/factory-report.php collect > data.json
+          php scripts/factory-report.php render --inbox < data.json > inbox.md
+          cat inbox.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Update the inbox issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          number=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --label factory-inbox \
+            --limit 1 --json number --jq '.[0].number // empty')
+          if [ -n "$number" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$number" -F body=@inbox.md > /dev/null
+            echo "Updated issue #$number"
+          else
+            gh label create factory-inbox --repo "$GITHUB_REPOSITORY" --color 1D76DB \
+              --description "The daily factory inbox" 2>/dev/null || true
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "Factory inbox" \
+              --body-file inbox.md --label factory-inbox
+          fi

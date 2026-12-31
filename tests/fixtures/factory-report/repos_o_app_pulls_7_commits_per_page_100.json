@@ -1,0 +1,30 @@
+[
+ {
+  "author": {
+   "login": "jasonevans1-laravel-factory[bot]"
+  },
+  "commit": {
+   "message": "test: kill mutants",
+   "author": {
+    "name": "jasonevans1-laravel-factory[bot]"
+   }
+  },
+  "parents": [
+   {}
+  ]
+ },
+ {
+  "author": {
+   "login": "human"
+  },
+  "commit": {
+   "message": "test: strict types",
+   "author": {
+    "name": "human"
+   }
+  },
+  "parents": [
+   {}
+  ]
+ }
+]

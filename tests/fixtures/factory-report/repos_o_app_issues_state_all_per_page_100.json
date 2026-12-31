@@ -1,0 +1,53 @@
+[
+ {
+  "number": 20,
+  "title": "issue 20",
+  "html_url": "https://github.com/o/app/issues/20",
+  "labels": [
+   {
+    "name": "needs-guardrail"
+   },
+   {
+    "name": "mutation-loop-deferred"
+   }
+  ],
+  "created_at": "2026-12-29T15:43:21Z",
+  "closed_at": null
+ },
+ {
+  "number": 21,
+  "title": "issue 21",
+  "html_url": "https://github.com/o/app/issues/21",
+  "labels": [
+   {
+    "name": "larastan-loop-deferred"
+   }
+  ],
+  "created_at": "2026-11-03T15:00:00Z",
+  "closed_at": null
+ },
+ {
+  "number": 22,
+  "title": "issue 22",
+  "html_url": "https://github.com/o/app/issues/22",
+  "labels": [
+   {
+    "name": "security-loop-deferred"
+   }
+  ],
+  "created_at": "2026-11-04T15:00:00Z",
+  "closed_at": "2026-11-05T15:00:00Z"
+ },
+ {
+  "number": 23,
+  "title": "issue 23",
+  "html_url": "https://github.com/o/app/issues/23",
+  "labels": [
+   {
+    "name": "bug"
+   }
+  ],
+  "created_at": "2026-12-29T15:00:00Z",
+  "closed_at": null
+ }
+]
